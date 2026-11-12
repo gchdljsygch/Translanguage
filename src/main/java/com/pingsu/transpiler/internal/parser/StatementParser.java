@@ -38,7 +38,12 @@ final class StatementParser implements GrammarRules.Statements {
         List<SyntaxNode> result = new ArrayList<>();
         while (!context.end() && !(block && context.at("}"))) {
             boolean directive = directives && context.peek().kind() == TokenKind.STRING;
-            ParsedNode statement = statement(); result.add(statement);
+            Mark checkpoint=context.collect()?context.mark():null;
+            GrammarContext saved=context.collect()?context.grammar.copy():null;
+            ParsedNode statement;
+            try { statement=statement(); }
+            catch(ParseFailure failure){if(!context.collect())throw failure;context.recover(failure,checkpoint,saved);directives=false;continue;}
+            result.add(statement);
             if (directive && statement.kind().equals("expressionStatement") && statement.children().size() == 1
                     && statement.children().get(0).kind().equals("stringLiteral")) {
                 String literal = context.text(statement.children().get(0));

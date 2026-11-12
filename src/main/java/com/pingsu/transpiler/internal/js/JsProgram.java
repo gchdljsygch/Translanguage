@@ -11,7 +11,7 @@ public record JsProgram(String sourceName, String source, JsNode root, List<Toke
     public static JsProgram parse(String name, String source) {
         var result = new RecursiveDescentParser().parse(name, source, SourceParser.Language.JAVASCRIPT);
         if (!result.successful()) throw new TargetFailure(result.diagnostics().stream().map(d ->
-                new Diagnostic(d.sourceName(), d.line(), d.column(), "JS_TARGET", d.message())).toList());
+                new Diagnostic(d.sourceName(), d.line(), d.column(), "JS_TARGET", d.message())).toList(),source);
         return new JsProgram(name, source, JsNode.from(result.program()), result.program().tokens());
     }
     public List<Token> significantTokens(JsNode node) {
@@ -24,6 +24,6 @@ public record JsProgram(String sourceName, String source, JsNode root, List<Toke
     public String text(JsNode node) { return source.substring(node.range().start(), node.range().end()); }
     public void fail(JsNode node, String message) {
         var location = new com.pingsu.transpiler.internal.source.SourceText(source).location(node.range().start());
-        throw new TargetFailure(List.of(new Diagnostic(sourceName, location.line(), location.column(), "JS_TARGET", message)));
+        throw new TargetFailure(List.of(new Diagnostic(sourceName, location.line(), location.column(), "JS_TARGET", message)),source);
     }
 }

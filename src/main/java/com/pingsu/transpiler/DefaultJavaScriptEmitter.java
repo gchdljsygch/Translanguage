@@ -3,49 +3,57 @@ package com.pingsu.transpiler;
 import com.pingsu.transpiler.internal.emit.*;
 import com.pingsu.transpiler.internal.js.*;
 import com.pingsu.transpiler.internal.lowering.*;
-import java.util.List;
-import java.util.Objects;
+import com.pingsu.transpiler.internal.source.CompilationArtifact;
+import java.util.*;
 
-/**
- * Self-contained ES2021, ES6 and ES5 emission, including asynchronous control flow.
- * The complete compilation path requires only java.base.
- * Instances are immutable and safe to share between compilation sessions.
- */
+/** Self-contained emission. Reusable backends hold no per-compilation mutable state. */
 public final class DefaultJavaScriptEmitter implements JavaScriptEmitter {
-    @Override public TranspileResult emit(String sourceName, String javaScript, JavaScriptTarget target) {
-        Objects.requireNonNull(sourceName); Objects.requireNonNull(javaScript); Objects.requireNonNull(target);
-        if (target == JavaScriptTarget.PRESERVE) return new TranspileResult(javaScript, List.of());
-        return new Session(sourceName, javaScript, target).execute();
+    @Override public TranspileResult emit(String name,String source,JavaScriptTarget target) {
+        return emitConfigured(new EmitRequest(name,source,CompilationArtifact.original(source,0),TranspileOptions.builder().target(target).build())).result;
+    }
+    /** Internal options/provenance adapter; public extensions keep the original functional interface. */
+    public Emission emitConfigured(EmitRequest request) {
+        if(request.options.target()==JavaScriptTarget.PRESERVE)
+            return new Emission(new TranspileResult(request.artifact.text(),Collections.emptyList()),request.artifact,null);
+        Session session=new Session(request);TranspileResult result=session.execute();
+        return new Emission(result,session.artifact,session.debug);
     }
     private static final class Session extends AbstractCompilation {
-        private final JavaScriptTarget target;
-        Session(String name, String source, JavaScriptTarget target) { super(name, source); this.target = target; }
-        @Override protected TranspileResult compile() {
+        final EmitRequest request;final JavaScriptTarget target;final TranspileOptions options;
+        CompilationArtifact artifact;DebugArtifact debug;
+        Session(EmitRequest request){super(request.sourceName,request.artifact.text());this.request=request;options=request.options;target=options.target();artifact=request.artifact;}
+        JsProgram stage(String text,String name){
+            if(!text.equals(artifact.text()))artifact=CompilationArtifact.unmapped(text);
+            JsProgram program=JsProgram.parse(sourceName,text);debug=new DebugArtifact(text,name,MediaType.JS);return program;
+        }
+        String lower(LoweringPass pass,JsProgram program){
+            return pass.lower(program);
+        }
+        @Override protected TranspileResult compile(){
             try {
-                JsProgram input = JsProgram.parse(sourceName, source);
-                transition(State.CREATED, State.PARSED);
-                var validator = new SyntaxTargetValidator(); validator.validateInput(input, target);
-                input = JsProgram.parse(sourceName, new ResourceManagementLowering().lower(input));
-                String fields = target == JavaScriptTarget.ES5 && !ClassFieldsLowering.hasPrivate(input.root()) ? input.source() : new ClassFieldsLowering().lower(input);
-                JsProgram fieldOutput = JsProgram.parse(sourceName, fields);
-                if (target == JavaScriptTarget.ES6 || target == JavaScriptTarget.ES5) fieldOutput = JsProgram.parse(sourceName, new AsyncLowering(target == JavaScriptTarget.ES5).lower(fieldOutput));
-                if (target == JavaScriptTarget.ES6) fieldOutput = JsProgram.parse(sourceName, new ObjectRestLowering().lower(fieldOutput));
-                String result = target == JavaScriptTarget.ES5 ? new Es5Lowering().lower(fieldOutput)
-                        : target == JavaScriptTarget.ES6 ? new RegularLowering().lower(fieldOutput)
-                        : new JavaScriptPrinter(fieldOutput) {
-                            @Override protected String render(JsNode node) {
-                                if (node.is("numericLiteral") || node.is("bigintLiteral")) return text(node).replace("_", "");
-                                return super.render(node);
-                            }
-                        }.print();
-                transition(State.PARSED, State.TRANSFORMED);
-                JsProgram lowered = JsProgram.parse(sourceName, result);
-                validator.validate(lowered, target);
-                result = new ReadableJavaScriptPrinter(lowered).print();
-                // Formatting is part of emission: validate the exact text returned to callers.
-                validator.validate(JsProgram.parse(sourceName, result), target);
-                return new TranspileResult(result, List.of());
-            } catch (TargetFailure failure) { return new TranspileResult("", failure.diagnostics()); }
+                JsProgram input=stage(source,"emitter-input");transition(State.CREATED,State.PARSED);
+                SyntaxTargetValidator validator=new SyntaxTargetValidator();validator.validateInput(input,target);
+                input=stage(lower(new ResourceManagementLowering(),input),"resources");
+                String fields=target==JavaScriptTarget.ES5&&!ClassFieldsLowering.hasPrivate(input.root())?input.source():lower(new ClassFieldsLowering(options.functionNames()),input);
+                JsProgram lowered=stage(fields,"class-fields");
+                if(target==JavaScriptTarget.ES6||target==JavaScriptTarget.ES5)lowered=stage(lower(new AsyncLowering(target==JavaScriptTarget.ES5),lowered),"async");
+                if(target==JavaScriptTarget.ES6)lowered=stage(lower(new ObjectRestLowering(),lowered),"object-rest");
+                String result=target==JavaScriptTarget.ES5?lower(new Es5Lowering(options),lowered)
+                        :target==JavaScriptTarget.ES6?lower(new RegularLowering(),lowered)
+                        :new JavaScriptPrinter(lowered){@Override protected String render(JsNode node){if(node.is("numericLiteral")||node.is("bigintLiteral"))return text(node).replace("_","");return super.render(node);}}.print();
+                transition(State.PARSED,State.TRANSFORMED);
+                lowered=stage(result,"syntax-target");
+                if(options.loopInitializer()==LoopInitializerMode.HOIST_DECLARATIONS)lowered=stage(lower(new LoopDeclarationHoisting(),lowered),"loop-declarations");
+                validator.validate(lowered,target);
+                if(options.format()!=OutputFormat.COMPACT)artifact=new ReadableJavaScriptPrinter(lowered).printArtifact(artifact);
+                validator.validate(JsProgram.parse(sourceName,artifact.text()),target);
+                debug=new DebugArtifact(artifact.text(),"formatted-output",MediaType.JS);
+                return new TranspileResult(artifact.text(),Collections.emptyList());
+            }catch(TargetFailure failure){
+                if(failure.source()!=null&&!failure.source().equals(artifact.text()))artifact=CompilationArtifact.unmapped(failure.source());
+                List<Diagnostic> mapped=new ArrayList<>();for(Diagnostic d:failure.diagnostics())mapped.add(artifact.diagnostic(d,request.original));
+                return new TranspileResult("",mapped);
+            }
         }
     }
 }

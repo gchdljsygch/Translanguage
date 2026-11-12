@@ -4,6 +4,25 @@
 
 > **定位声明**：本项目**仅以 Java 库（library）的形式提供**，供其他 JVM 程序（如构建插件、服务端应用、脚手架或编辑器扩展）嵌入调用。生产 JAR 不包含 `main` 入口、命令行参数解析、启动脚本或分发安装包；源码读取、文件写入与路径管理等 I/O 均由调用方负责。
 
+## 输出策略配置
+
+旧构造器继续可用。新增 `TranspileOptions` 和 `transpileDetailed(...)`，可以独立选择语法目标、JSX、媒体类型、模块形式、宿主兼容、词法语义、注释和排版：
+
+```java
+TranspileOptions options = TranspileOptions.builder()
+    .preset(OutputPreset.KUBEJS_RHINO_2001_2_3_BUILD_6)
+    .decorators(DecoratorMode.LEGACY)
+    .jsx(JsxOptions.classic("h", "Fragment"))
+    .comments(CommentMode.LEGAL)
+    .format(OutputFormat.COMPACT)
+    .build();
+TranspileReport report = new TypeScriptTranspiler(options)
+    .transpileDetailed("script.tsx", source);
+TranspileResult result = report.result();
+```
+
+兼容预设保留 STRICT 词法语义；`LOOSE` 必须显式选择。详细结果中的 notices、宿主需求、映射及调试产物不改变“有错误时 `javaScript()` 为空”的契约。**Source Map 的完整来源追踪仍在分阶段接入，使用前必须检查 `sourceMapComplete()`。** 配置、CommonJS 互操作和当前限制见 [输出选项说明](docs/OUTPUT_OPTIONS.md)，实施状态见 [Issue #1 执行记录](docs/ISSUE_1_OUTPUT_OPTIONS_IMPLEMENTATION.md)。
+
 ## 核心特性
 
 - **零第三方依赖**：编译与运行仅需 **JDK 17+** 标准库（`java.base`）与单个主 JAR，无需 Node.js、`tsc`、ANTLR 或 Closure Compiler。
@@ -17,7 +36,7 @@
 
 - **运行环境**：默认主 JAR 为 JDK 17+；显式选择 `java8` 副 JAR 可用于 JDK 8+。构建工具仍运行于 JDK 17/25。
 - **模块名**：`com.pingsu.transpiler`（`Automatic-Module-Name`）
-- **Maven 坐标**：`com.pingsu:Translanguage:2.0.3-SNAPSHOT`（后续开发版本，尚未发布）
+- **Maven 坐标**：`com.pingsu:Translanguage:2.0.5`（后续开发版本，尚未发布）
 
 ### 1. 发布到本地仓库并引入
 
@@ -37,7 +56,7 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.pingsu:Translanguage:2.0.3-SNAPSHOT'
+    implementation 'com.pingsu:Translanguage:2.0.5'
 }
 ```
 
@@ -51,11 +70,11 @@ repositories {
 }
 
 dependencies {
-    implementation 'com.pingsu:Translanguage:2.0.3-SNAPSHOT'
+    implementation 'com.pingsu:Translanguage:2.0.5'
 }
 ```
 
-也可以直接执行 `.\gradlew.bat jar`，将生成的 `build/libs/Translanguage-2.0.3-SNAPSHOT.jar` 加入消费方类路径（无任何传递依赖）。
+也可以直接执行 `.\gradlew.bat jar`，将生成的 `build/libs/Translanguage-2.0.5.jar` 加入消费方类路径（无任何传递依赖）。
 
 ---
 
@@ -66,7 +85,7 @@ dependencies {
 Maven 消费方显式指定 `<classifier>java8</classifier>`。Gradle 消费方使用：
 
 ```groovy
-implementation('com.pingsu:Translanguage:2.0.3-SNAPSHOT') {
+implementation('com.pingsu:Translanguage:2.0.5') {
     capabilities { requireCapability('com.pingsu:Translanguage-java8') }
 }
 ```

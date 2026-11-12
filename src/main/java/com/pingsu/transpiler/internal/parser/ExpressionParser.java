@@ -47,7 +47,7 @@ final class ExpressionParser implements GrammarRules.Expressions {
                 if (context.eat("[")) { ParsedNode key = expression(1); context.expect("]"); left = context.node("memberExpression", start, left, key); continue; }
                 if (context.at("(")) { left = context.node("argumentsExpression", start, left, arguments()); continue; }
                 if (context.at("`")) { left = context.node("taggedTemplateExpression", start, left, template(false)); continue; }
-                if (context.at("<") && context.language() == Language.TYPESCRIPT && !context.newline()) {
+                if (context.at("<") && (context.language() == SourceParser.Language.TYPESCRIPT || context.language() == SourceParser.Language.TSX || context.language() == SourceParser.Language.TS) && !context.newline()) {
                     Mark mark = context.mark(); ParsedNode arguments = null;
                     try {
                         arguments = types.typeArguments();
@@ -225,7 +225,7 @@ final class ExpressionParser implements GrammarRules.Expressions {
             int begin = callee.range().start();
             if (context.eat(".")) callee = context.node("memberExpression", begin, callee, context.at("#") ? PrivateNames.parse(context) : bindings.identifierName());
             else if (context.eat("[")) { ParsedNode key = expression(1); context.expect("]"); callee = context.node("memberExpression", begin, callee, key); }
-            else if (context.at("<") && context.language() == Language.TYPESCRIPT) {
+            else if (context.at("<") && (context.language() == SourceParser.Language.TYPESCRIPT || context.language() == SourceParser.Language.TSX || context.language() == SourceParser.Language.TS)) {
                 Mark mark = context.mark(); ParsedNode typeArguments;
                 try { typeArguments = types.typeArguments(); }
                 catch (ParseFailure failure) { if (failure.limit) throw failure; context.restore(mark); break; }

@@ -12,13 +12,13 @@ public final class NamespaceLoweringPass implements TransformationPass {
         context.program().walk(n -> { if (n.kind().equals("namespaceDeclaration")) found[0] = true; return true; });
         if (!found[0]) return;
         String source = context.render();
-        SourceParser.Result parsed = new RecursiveDescentParser().parse(context.sourceName(), source, SourceParser.Language.TYPESCRIPT);
+        SourceParser.Result parsed = new RecursiveDescentParser().parse(context.sourceName(), source, context.inputLanguage());
         if (!parsed.successful()) { context.reportDiagnostics(parsed.diagnostics()); return; }
         JsProgram program = new JsProgram(context.sourceName(), source, JsNode.from(parsed.program()), parsed.program().tokens());
         Printer printer = new Printer(program);
         if (printer.scopes.dynamic() && printer.namespaces.values().stream().anyMatch(n -> n.runtime)) { context.unsupported(context.program(), "Namespace lowering with direct eval or with cannot preserve lexical bindings"); return; }
         String output = printer.print();
-        SourceParser.Result checked = new RecursiveDescentParser().parse(context.sourceName(), output, SourceParser.Language.TYPESCRIPT);
+        SourceParser.Result checked = new RecursiveDescentParser().parse(context.sourceName(), output, context.inputLanguage());
         if (!checked.successful()) context.reportDiagnostics(checked.diagnostics());
         else context.rewrite(output);
     }

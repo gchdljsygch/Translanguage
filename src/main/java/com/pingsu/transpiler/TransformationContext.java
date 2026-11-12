@@ -20,9 +20,24 @@ import java.util.List;
 public final class TransformationContext {
     private final String sourceName;
     private final JavaScriptTarget target;
+    private TranspileOptions options;
+    void options(TranspileOptions value) { options=value; }
+    TranspileOptions nestedOptions() { return options().toBuilder().target(JavaScriptTarget.PRESERVE).module(ModuleKind.PRESERVE).sourceMap(SourceMapMode.NONE).comments(CommentMode.ALL).format(OutputFormat.AUTO).build(); }
+    com.pingsu.transpiler.internal.parser.SourceParser.Language inputLanguage() {
+        if(options().mediaType()==MediaType.TSX||options().mediaType()==MediaType.JSX)return com.pingsu.transpiler.internal.parser.SourceParser.Language.TSX;
+        return options().mediaType()==MediaType.AUTO?com.pingsu.transpiler.internal.parser.SourceParser.Language.TYPESCRIPT:com.pingsu.transpiler.internal.parser.SourceParser.Language.TS;
+    }
+    com.pingsu.transpiler.internal.parser.SourceParser.Language outputLanguage() { return options().jsx().mode()==JsxMode.PRESERVE?com.pingsu.transpiler.internal.parser.SourceParser.Language.JSX:com.pingsu.transpiler.internal.parser.SourceParser.Language.JAVASCRIPT; }
+    public TranspileOptions options() { return options == null ? TranspileOptions.builder().target(target).build() : options; }
     private final SourceText source;
     private final Program program;
     private SourceEdits edits;
+    private boolean mapped = true;
+    com.pingsu.transpiler.internal.source.CompilationArtifact artifact(String original) {
+        com.pingsu.transpiler.internal.source.CompilationArtifact result=edits.artifact(com.pingsu.transpiler.internal.source.CompilationArtifact.original(source.text(),original.startsWith("\uFEFF")?1:0));
+        return mapped?result:com.pingsu.transpiler.internal.source.CompilationArtifact.unmapped(result.text());
+    }
+    void appendFrom(SyntaxNode node,String text) { edits.replace(SourceRange.at(source.length()),text,node.range().start()); }
     private JsxLoweringPass jsxPass;
     private DecoratorMode decoratorMode = DecoratorMode.STANDARD;
     void jsxPass(JsxLoweringPass pass) { jsxPass = pass; }
@@ -76,6 +91,7 @@ public final class TransformationContext {
 
     /** Internal phase boundary: materialize prior edits before replacing a complete compilation. */
     void rewrite(String source) {
+        mapped = false;
         edits = new SourceEdits(this.source.text());
         edits.replace(program.range(), source);
     }

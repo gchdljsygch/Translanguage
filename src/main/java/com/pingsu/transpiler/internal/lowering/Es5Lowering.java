@@ -8,12 +8,15 @@ import java.util.*;
 
 /** ES5 syntax lowering. Each pass reparses its result before handing it to the next capability. */
 public final class Es5Lowering implements LoweringPass {
+    private final com.pingsu.transpiler.TranspileOptions options;
+    public Es5Lowering() { this(com.pingsu.transpiler.TranspileOptions.builder().target(com.pingsu.transpiler.JavaScriptTarget.ES5).build()); }
+    public Es5Lowering(com.pingsu.transpiler.TranspileOptions options) { this.options=options; }
     @Override public String lower(JsProgram program) {
-        String syntax = new Printer(program).print();
+        String syntax = new Printer(program, options.functionNames()).print();
         JsProgram regular = JsProgram.parse(program.sourceName(), syntax);
         String expressions = new RegularLowering(true).lower(regular);
-        String finalSyntax = new Printer(JsProgram.parse(program.sourceName(), expressions)).print();
-        String lexical = new Es5LexicalLowering().lower(JsProgram.parse(program.sourceName(), finalSyntax));
+        String finalSyntax = new Printer(JsProgram.parse(program.sourceName(), expressions), options.functionNames()).print();
+        String lexical = new Es5LexicalLowering(options.lexicalMode()).lower(JsProgram.parse(program.sourceName(), finalSyntax));
         return new GeneratorLowering().lower(JsProgram.parse(program.sourceName(), lexical));
     }
 
@@ -44,7 +47,8 @@ public final class Es5Lowering implements LoweringPass {
                 this.name=name;this.base=base;this.instance=instance;this.derived=derived;
             }
         }
-        Printer(JsProgram program) { super(program); index(program.root()); }
+        private final com.pingsu.transpiler.FunctionNameMode nameMode;
+        Printer(JsProgram program, com.pingsu.transpiler.FunctionNameMode mode) { super(program); nameMode=mode; index(program.root()); }
         private void index(JsNode node) { for (JsNode child:node.children()) {parents.put(child,node);index(child);} }
         private String helper(String purpose, String body) {
             String name=helpers.get(purpose);
@@ -402,7 +406,7 @@ public final class Es5Lowering implements LoweringPass {
             String inheritance="";
             if(derived)inheritance="if("+current.base+"!==null&&typeof "+current.base+"!=='function')throw new TypeError('Invalid superclass');"+name+".prototype=Object.create("+current.base+"===null?null:"+current.base+".prototype);Object.defineProperty("+name+".prototype,'constructor',{value:"+name+",writable:true,configurable:true});if("+current.base+"!==null){if(Object.setPrototypeOf)Object.setPrototypeOf("+name+","+current.base+");else Object.getOwnPropertyNames("+current.base+").forEach(function(k){if(k!=='prototype'&&k!=='name'&&k!=='length'&&k!=='caller'&&k!=='arguments')Object.defineProperty("+name+",k,{configurable:true,get:function(){return "+current.base+"[k];},set:function(v){Object.defineProperty(this,k,{value:v,writable:true,enumerable:true,configurable:true});}});});}";
             String inferred=named?name:inferredName(n);
-            String naming="Object.defineProperty("+name+",'name',{value:"+quote(inferred)+",configurable:true});";
+            String naming=com.pingsu.transpiler.internal.emit.FunctionNames.statement(name, quote(inferred), nameMode);
             String result="(function("+current.base+(keys.isEmpty()?"":","+String.join(",",keys))+"){'use strict';"+fieldFunction+functionCode+inheritance+naming+String.join("",methods)+String.join("",statics)+"return "+name+";})("+base+(keyValues.isEmpty()?"":","+String.join(",",keyValues))+")";
             home=previous;constructor=oldConstructor;receiver=oldReceiver;
             return n.is("classDeclaration")?"let "+name+"="+result+";":result;

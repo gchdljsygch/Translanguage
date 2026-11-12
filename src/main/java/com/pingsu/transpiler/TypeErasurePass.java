@@ -22,7 +22,8 @@ public final class TypeErasurePass implements TransformationPass {
                 ||n.kind().equals("importEqualsDeclaration")&&n.children().get(1).kind().equals("stringLiteral"));
         if(commonJs){int start=context.source().startsWith("#!")?context.source().indexOf('\n')+1:0;context.insert(start,"\"use strict\";\n");}
         context.program().walk(node -> {
-            if (node.kind().equals("decorator") || node.kind().equals("jsxTypeArguments")) return false;
+            if (node.kind().equals("jsxTypeArguments")) { if (context.options().jsx().mode() == JsxMode.PRESERVE) context.remove(node); return false; }
+            if (node.kind().equals("decorator")) return false;
             if (node instanceof ParsedNode parsed) {
                 if (node.kind().equals("importEqualsDeclaration")) {
                     if (parsed.attribute("typeOnly").equals("true") || !imports.usesImport(((ParsedNode)node.children().get(0)).attribute("bindingName"))) context.remove(node);
@@ -69,7 +70,10 @@ public final class TypeErasurePass implements TransformationPass {
             if (DECLARATIONS.contains(node.kind()) || ERASED.contains(node.kind())) { context.remove(node); return false; }
             return !node.kind().equals("enumDeclaration");
         });
-        if (erasedModule[0] && !runtimeModule[0]) context.append("\nexport {};\n");
+        if (erasedModule[0] && !runtimeModule[0]) {
+            SyntaxNode origin=context.program().children().stream().filter(n -> n.kind().equals("importDeclaration") || n.kind().equals("exportDeclaration")).findFirst().get();
+            context.appendFrom(origin,"\nexport {};\n");
+        }
     }
     private static void parameterProperties(TransformationContext context, ParsedNode constructor) {
         SyntaxNode parameters = constructor.children().stream().filter(n -> n.kind().equals("parameters")).findFirst().orElseThrow();

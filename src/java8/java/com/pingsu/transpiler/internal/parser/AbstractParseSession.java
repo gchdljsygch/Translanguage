@@ -36,6 +36,23 @@ abstract class AbstractParseSession {
     private long work;
     private final long budget;
     final GrammarContext grammar;
+    int maxDiagnostics=1;
+    final List<Diagnostic> recovered=new ArrayList<>();
+    final boolean collect(){return maxDiagnostics>1;}
+    final void recover(ParseFailure failure,Mark checkpoint,GrammarContext saved){
+        if(failure.limit || !lexer.diagnostics().isEmpty())throw failure;
+        if(recovered.size()+1>=maxDiagnostics)throw failure;
+        recovered.add(failure.diagnostic);restore(checkpoint);grammar.restore(saved);
+        int braces=0,parens=0,brackets=0;boolean consumed=false;
+        while(!end()) {
+            String token=peek().text();
+            if(consumed&&braces==0&&parens==0&&brackets==0&&newline()&&java.util.Arrays.asList("const","let","var","function","class","import","export","interface","type").contains(token))return;
+            if(token.equals("}")&&braces==0){if(consumed)return;take();return;}
+            take();consumed=true;
+            if(token.equals("{"))braces++;else if(token.equals("}"))braces--;else if(token.equals("("))parens++;else if(token.equals(")"))parens=Math.max(0,parens-1);else if(token.equals("["))brackets++;else if(token.equals("]"))brackets=Math.max(0,brackets-1);
+            if(token.equals(";")&&braces==0&&parens==0&&brackets==0)return;
+        }
+    }
 
     AbstractParseSession(String name, String source, Language language, boolean moduleCode) {
         this.name = name;
@@ -53,6 +70,7 @@ abstract class AbstractParseSession {
             List<SyntaxNode> statements = parseStatements();
             expectEof();
             Program program = new Program(new SourceRange(0, source.length()), statements, tokens);
+            if(!recovered.isEmpty()){state=State.FAILED;return new Result(null,recovered);}
             validate(program);
             Result result = new Result(program, lexer.diagnostics());
             state = result.successful() ? State.COMPLETED : State.FAILED;
@@ -60,6 +78,7 @@ abstract class AbstractParseSession {
         } catch (ParseFailure failure) {
             state = State.FAILED;
             List<Diagnostic> diagnostics = lexer.diagnostics();
+            if(!recovered.isEmpty()){if(recovered.size()<maxDiagnostics)recovered.add(failure.diagnostic);return new Result(null,recovered);}
             return new Result(null, diagnostics.isEmpty() ? Compat.list(failure.diagnostic) : diagnostics);
         } catch (RuntimeException | Error failure) {
             state = State.FAILED;
@@ -73,7 +92,7 @@ abstract class AbstractParseSession {
     final State state() { return state; }
     final boolean module() { return grammar.module; }
     final Language language() { return language; }
-    final boolean jsx() { return language == Language.TYPESCRIPT && (name.toLowerCase(java.util.Locale.ROOT).endsWith(".tsx") || name.toLowerCase(java.util.Locale.ROOT).endsWith(".jsx")); }
+    final boolean jsx() { return language == Language.TSX || language == Language.JSX || language == Language.TYPESCRIPT && (name.toLowerCase(java.util.Locale.ROOT).endsWith(".tsx") || name.toLowerCase(java.util.Locale.ROOT).endsWith(".jsx")); }
     final Token last() { return last; }
     final int depth() { return depth; }
 
@@ -173,7 +192,7 @@ abstract class AbstractParseSession {
         throw new ParseFailure(new Diagnostic(name, token.line(), token.column(), "TS_UNSUPPORTED", message));
     }
 
-    final void ts() { if (language == Language.JAVASCRIPT) throw failure(peek(), "TypeScript syntax is not allowed in JavaScript"); }
+    final void ts() { if (language == Language.JAVASCRIPT || language == Language.JSX) throw failure(peek(), "TypeScript syntax is not allowed in JavaScript"); }
 
     final int start() { return peek().range().start(); }
 

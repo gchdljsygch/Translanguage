@@ -29,16 +29,17 @@ public final class DecoratorLoweringPass implements TransformationPass {
         context.program().walk(node -> { if (node.kind().equals("decorator") || node.kind().equals("accessorModifier")) found[0] = true; return true; });
         if (!found[0]) return;
         String source = context.render();
-        SourceParser.Result parsed = new RecursiveDescentParser().parse(context.sourceName(), source, SourceParser.Language.TYPESCRIPT);
+        SourceParser.Result parsed = new RecursiveDescentParser().parse(context.sourceName(), source, context.inputLanguage());
         if (!parsed.successful()) { context.reportDiagnostics(parsed.diagnostics()); return; }
         TransformationContext phase = new TransformationContext(context.sourceName(), source, parsed.program(), context.target());
         phase.jsxPass(context.jsxPass());
+        phase.options(context.options());
         Engine engine = new Engine(phase, mode);
         String result = engine.render(parsed.program(), Collections.emptyList());
         if (!phase.diagnostics().isEmpty()) context.reportDiagnostics(phase.diagnostics());
         else {
             String output = engine.finish(result);
-            SourceParser.Result checked = new RecursiveDescentParser().parse(context.sourceName(), output, SourceParser.Language.JAVASCRIPT);
+            SourceParser.Result checked = new RecursiveDescentParser().parse(context.sourceName(), output, context.outputLanguage());
             if (!checked.successful()) context.reportDiagnostics(checked.diagnostics());
             else context.rewrite(output);
         }
@@ -145,12 +146,12 @@ public final class DecoratorLoweringPass implements TransformationPass {
         }
         String expression(SyntaxNode decorator) {
             String expression = text(decorator.children().get(0));
-            TranspileResult result = new TypeScriptTranspiler(JavaScriptTarget.PRESERVE,
+            TranspileResult result = new TypeScriptTranspiler(context.nestedOptions(),
                     java.util.Arrays.asList(context.jsxPass(), new TypeErasurePass(), new EnumLoweringPass(), new DecoratorLoweringPass(mode)))
                     .transpile(context.sourceName(), "(" + expression + ");");
             if (!result.successful()) { context.unsupported(decorator, "Invalid decorator expression: " + result.diagnostics().get(0).message()); return "void 0"; }
             String output = result.javaScript().trim();
-            SourceParser.Result parsed = new RecursiveDescentParser().parse(context.sourceName(), output, SourceParser.Language.JAVASCRIPT);
+            SourceParser.Result parsed = new RecursiveDescentParser().parse(context.sourceName(), output, context.outputLanguage());
             if (parsed.successful() && parsed.program().children().size() > 1) return "(() => { return " + output + "\n})()";
             return output.substring(0, output.length() - 1);
         }
@@ -201,7 +202,7 @@ public final class DecoratorLoweringPass implements TransformationPass {
                     edits.replace(classIdentifier(node).range(), "");
                 }
                 edits.replace(SourceRange.at(open), "\nstatic { " + (className.isEmpty() ? "" : className + " = this; ")
-                        + "if (typeof Object.getOwnPropertyDescriptor(this, 'name').value === 'string') Object.defineProperty(this, 'name', {value:" + JavaScriptPrinter.quote(displayName) + ", configurable:true}); }\n");
+                        + (context.options().functionNames() == FunctionNameMode.BEST_EFFORT ? com.pingsu.transpiler.internal.emit.FunctionNames.inferredStatement("this", JavaScriptPrinter.quote(displayName), context.options().functionNames()) : "if (typeof Object.getOwnPropertyDescriptor(this, 'name').value === 'string') Object.defineProperty(this, 'name', {value:" + JavaScriptPrinter.quote(displayName) + ", configurable:true});") + " }\n");
                 for (Member member : members) {
                     boolean decorated = !member.decorators.isEmpty() || hasParameterDecorators(member.parameters);
                     String key = null;
@@ -323,7 +324,8 @@ public final class DecoratorLoweringPass implements TransformationPass {
                 edits.replace(classIdentifier(node).range(), "");
             }
             StringBuilder setup = new StringBuilder("\nstatic {\n");
-            setup.append("if (typeof Object.getOwnPropertyDescriptor(this, 'name').value === 'string') Object.defineProperty(this, 'name', {value:")
+            if (context.options().functionNames() == FunctionNameMode.BEST_EFFORT) setup.append(com.pingsu.transpiler.internal.emit.FunctionNames.inferredStatement("this", JavaScriptPrinter.quote(displayName), context.options().functionNames()));
+            else setup.append("if (typeof Object.getOwnPropertyDescriptor(this, 'name').value === 'string') Object.defineProperty(this, 'name', {value:")
                     .append(JavaScriptPrinter.quote(displayName)).append(", configurable:true});\n");
             setup.append(metadata).append(" = typeof Symbol === 'function' && Symbol.metadata ? Object.create(" + (attribute(node, "derived").equals("true") ? "Object.getPrototypeOf(this)[Symbol.metadata] || null" : "null") + ") : void 0;\n");
             decorated.sort(Comparator.comparingInt(m -> (m.kind.equals("field") ? 2 : 0) + (m.isStatic ? 0 : 1)));

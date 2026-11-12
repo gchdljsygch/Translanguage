@@ -7,7 +7,7 @@ import java.util.List;
 
 /** Parsing capability, independent of transformation and output backends. */
 public interface SourceParser {
-    enum Language { TYPESCRIPT, JAVASCRIPT }
+    enum Language { TYPESCRIPT, JAVASCRIPT, TSX, JSX, TS }
     static final class Result {
         private final Program program;
         private final List<Diagnostic> diagnostics;

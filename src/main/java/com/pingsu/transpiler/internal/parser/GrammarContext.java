@@ -11,6 +11,12 @@ final class GrammarContext {
     final Set<String> labels = new HashSet<>();
     final Set<String> iterationLabels = new HashSet<>();
 
+    GrammarContext copy(){GrammarContext copy=new GrammarContext(moduleCode);copy.restore(this);return copy;}
+    void restore(GrammarContext other){
+        strict=other.strict;module=other.module;async=other.async;generator=other.generator;ambientContext=other.ambientContext;allowIn=other.allowIn;
+        functionDepth=other.functionDepth;loops=other.loops;switches=other.switches;namespaceBodyDepth=other.namespaceBodyDepth;
+        labels.clear();labels.addAll(other.labels);iterationLabels.clear();iterationLabels.addAll(other.iterationLabels);
+    }
     GrammarContext(boolean moduleCode) {
         this.moduleCode = moduleCode;
         this.strict = moduleCode;

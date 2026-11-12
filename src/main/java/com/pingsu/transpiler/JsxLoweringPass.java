@@ -23,6 +23,7 @@ public final class JsxLoweringPass implements TransformationPass {
     }
     @Override public void transform(TransformationContext context) {
         context.jsxPass(this);
+        if(context.options().jsx().mode()==JsxMode.PRESERVE)return;
         context.program().walk(node -> {
             if (TypeOnlySyntax.DECLARATIONS.contains(node.kind())) return false;
             if (node.kind().equals("jsxElement")) {

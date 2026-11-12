@@ -28,7 +28,7 @@ public final class ReadableJavaScriptPrinter extends JavaScriptPrinter {
     }
 
     private void layout(JsNode node) {
-        if (node.is("templateLiteral")) {
+        if (node.is("templateLiteral") || node.is("jsxElement")) {
             templates.put(node.range().start(), node.range().end());
             return;
         }
@@ -63,8 +63,10 @@ public final class ReadableJavaScriptPrinter extends JavaScriptPrinter {
         breaks.add(closing);
     }
 
-    @Override public String print() {
-        StringBuilder out = new StringBuilder();
+    @Override public String print() { return printArtifact(com.pingsu.transpiler.internal.source.CompilationArtifact.original(program.source(),0)).text(); }
+    public com.pingsu.transpiler.internal.source.CompilationArtifact printArtifact(com.pingsu.transpiler.internal.source.CompilationArtifact input) {
+        com.pingsu.transpiler.internal.source.CompilationArtifact.Builder out=new com.pingsu.transpiler.internal.source.CompilationArtifact.Builder();
+        int length=0;
         Token previous = null;
         int indent = 0, lines = 0, skipUntil = -1;
         boolean space = false, lineStart = true;
@@ -76,17 +78,17 @@ public final class ReadableJavaScriptPrinter extends JavaScriptPrinter {
             if (token.kind() == TokenKind.WHITESPACE) { space = true; continue; }
             if (token.kind() == TokenKind.LINE_TERMINATOR) { lines = 1; continue; }
             if (closes.contains(offset)) indent--;
-            if (lines > 0 && out.length() > 0) {
-                out.append("\n".repeat(lines));
+            if (lines > 0 && length > 0) {
+                out.generated("\n".repeat(lines));length+=lines;
                 lineStart = true;
             }
-            if (lineStart) out.append("  ".repeat(Math.max(0, indent)));
-            else if (space || separated(previous, token)) out.append(' ');
+            if (lineStart) {out.generated("  ".repeat(Math.max(0, indent)));length+=Math.max(0,indent)*2;}
+            else if (space || separated(previous, token)) {out.generated(" ");length++;}
             Integer templateEnd = templates.get(offset);
             if (templateEnd != null) {
-                out.append(program.source(), offset, templateEnd);
+                out.slice(input,offset,templateEnd);length+=templateEnd-offset;
                 skipUntil = templateEnd;
-            } else out.append(token.text());
+            } else {out.slice(input,token.range().start(),token.range().end());length+=token.text().length();}
             lineStart = false;
             lines = 0;
             space = false;
@@ -94,8 +96,8 @@ public final class ReadableJavaScriptPrinter extends JavaScriptPrinter {
             if (token.kind() == TokenKind.HASHBANG || token.kind() == TokenKind.COMMENT && token.text().startsWith("//")) lines = 1;
             previous = token;
         }
-        if (out.length() > 0) out.append('\n');
-        return out.toString();
+        if (length > 0) out.generated("\n");
+        return out.build();
     }
 
     private boolean separated(Token left, Token right) {

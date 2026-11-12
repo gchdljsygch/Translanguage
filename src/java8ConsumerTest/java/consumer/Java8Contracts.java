@@ -60,6 +60,19 @@ public final class Java8Contracts {
             require(compiler.transpile("unicode.ts","const \u1C90 = 1; const \uD801\uDC00 = \u1C90;").successful()==(target!=JavaScriptTarget.ES5),"pinned Unicode identifier / ES5 BMP boundary");
             require(!compiler.transpile("surrogate.ts","const \uD800 = 1;").successful(),"unpaired surrogate accepted");
         }
+        TranspileOptions options=TranspileOptions.builder().preset(OutputPreset.KUBEJS_RHINO_2001_2_3_BUILD_6)
+            .lexicalMode(LexicalMode.LOOSE).comments(CommentMode.LEGAL).format(OutputFormat.COMPACT).build();
+        TranspileReport report=new TypeScriptTranspiler(options).transpileDetailed("options.ts","const value:number=1;");
+        require(report.result().successful()&&!report.notices().isEmpty(),"Detailed options API");
+        require(report.effectiveOptions()==options&&report.outputKind()==OutputKind.JAVASCRIPT,"Effective immutable options");
+        TranspileResult commonJs=new TypeScriptTranspiler(options.toBuilder().module(ModuleKind.COMMONJS).build()).transpile("module.ts","export const value=1;");
+        require(commonJs.successful()&&commonJs.javaScript().contains("__esModule"),"CommonJS API");
+        TranspileReport mapped=new TypeScriptTranspiler(TranspileOptions.builder().sourceMap(SourceMapMode.INLINE).build()).transpileDetailed("map.ts","const x:number=1;");
+        require(mapped.result().successful()&&mapped.sourceMap().isPresent()&&mapped.sourceMapComplete(),"Source map API");
+        TranspileResult errors=new TypeScriptTranspiler(TranspileOptions.builder().diagnostics(DiagnosticMode.COLLECT).maxDiagnostics(2).build()).transpile("errors.ts","const a=;const b=;");
+        require(!errors.successful()&&errors.diagnostics().size()==2&&errors.javaScript().isEmpty(),"Collected diagnostics contract");
+        TranspileResult unicodeCompact=new TypeScriptTranspiler(TranspileOptions.builder().format(OutputFormat.COMPACT).build()).transpile("unicode.ts","var \u1C90=1;");
+        require(unicodeCompact.successful()&&unicodeCompact.javaScript().contains("var \u1C90"),"Compact Unicode token boundaries on native JDK 8");
         int count=0;
         if(args.length>0) {
             Path fixtures=Paths.get(args[0]);List<String> rows=Files.readAllLines(fixtures.resolve("cases.tsv"),StandardCharsets.UTF_8);

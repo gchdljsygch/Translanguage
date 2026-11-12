@@ -6,9 +6,12 @@ import java.util.*;
 
 /** DefineField semantics, with native method home objects and isolated initializer scopes. */
 public final class ClassFieldsLowering implements LoweringPass {
+    private final com.pingsu.transpiler.FunctionNameMode nameMode;
+    public ClassFieldsLowering() { this(com.pingsu.transpiler.FunctionNameMode.STRICT); }
+    public ClassFieldsLowering(com.pingsu.transpiler.FunctionNameMode mode) { nameMode=mode; }
     @Override public String lower(JsProgram program) {
         if (hasPrivate(program.root())) program = JsProgram.parse(program.sourceName(), RegularLowering.optionalChains(program));
-        return new Printer(program).print();
+        return new Printer(program, nameMode).print();
     }
     public static boolean hasPrivate(JsNode node) {
         return node.is("privateIdentifier") || node.children().stream().anyMatch(ClassFieldsLowering::hasPrivate);
@@ -22,7 +25,8 @@ public final class ClassFieldsLowering implements LoweringPass {
         private int fieldCount;
         private final IdentityHashMap<JsNode, String> names = new IdentityHashMap<>();
         private final IdentityHashMap<JsNode, JsNode> parents = new IdentityHashMap<>();
-        Printer(JsProgram program) { super(program); index(program.root()); indexPrivate(program.root(), new HashMap<>()); }
+        private final com.pingsu.transpiler.FunctionNameMode nameMode;
+        Printer(JsProgram program, com.pingsu.transpiler.FunctionNameMode mode) { super(program); nameMode=mode; index(program.root()); indexPrivate(program.root(), new HashMap<>()); }
         private void index(JsNode node) { for (JsNode child : node.children()) { parents.put(child, node); if (child.is("propertyDeclaration")) fieldCount++; index(child); } }
         @Override public String print() {
             String result = super.print();
@@ -36,7 +40,7 @@ public final class ClassFieldsLowering implements LoweringPass {
             if (privateHas != null) result += "\nfunction " + privateHas + "(state,receiver){"
                     + "if(receiver===null||(typeof receiver!=='object'&&typeof receiver!=='function'))throw new TypeError('Private in requires an object');"
                     + "return state.has(receiver); }\n";
-            if (privateName != null) result += "\nfunction " + privateName + "(value,name){Object.defineProperty(value,'name',{value:name,configurable:true});return value;}\n";
+            if (privateName != null) result += "\nfunction " + privateName + "(value,name){" + com.pingsu.transpiler.internal.emit.FunctionNames.statement("value", "name", nameMode) + "return value;}\n";
             if (defineField == null) return result;
             return result + "\nfunction " + defineField + "(receiver, key, value) {\n"
                     + "Object.defineProperty(receiver, key, {value: value, writable: true, enumerable: true, configurable: true});\n}\n";
@@ -336,7 +340,10 @@ public final class ClassFieldsLowering implements LoweringPass {
             if (instance.length() > 0) out.append(init).append('=').append(ref).append(".prototype[").append(instanceKey).append("];delete ").append(ref).append(".prototype[").append(instanceKey).append("];\n");
             if (statics.length() > 0) out.append(staticInit).append('=').append(ref).append('[').append(staticKey).append("];delete ").append(ref).append('[').append(staticKey).append("];\n");
             // Methods/accessors (including computed names) override the native name descriptor.
-            if (className(owner).isEmpty()) out.append("if(typeof Object.getOwnPropertyDescriptor(").append(ref).append(",\"name\").value===\"string\")Object.defineProperty(").append(ref).append(",\"name\",{value:").append(effectiveName).append(",configurable:true});\n");
+            if (className(owner).isEmpty()) {
+                if (nameMode == com.pingsu.transpiler.FunctionNameMode.BEST_EFFORT) out.append(com.pingsu.transpiler.internal.emit.FunctionNames.inferredStatement(ref, effectiveName, nameMode));
+                else out.append("if(typeof Object.getOwnPropertyDescriptor(").append(ref).append(",\"name\").value===\"string\")Object.defineProperty(").append(ref).append(",\"name\",{value:").append(effectiveName).append(",configurable:true});\n");
+            }
             if (statics.length() > 0) out.append(staticInit).append(".call(").append(ref).append(");\n");
             return out.append("return ").append(ref).append(";})()").toString();
         }

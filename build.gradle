@@ -7,7 +7,7 @@ plugins {
 // Translanguage is a library-only project: other programs embed it as a dependency.
 // It deliberately has no application plugin, main class, run task, or distribution.
 group = 'com.pingsu'
-version = '2.0.5'
+version = '2.0.6'
 description = 'TypeScript to JavaScript transpiler library (library only; no CLI or standalone tool).'
 
 repositories { mavenCentral() }
@@ -114,3 +114,5 @@ tasks.named('processTestResources') {
 apply from: 'gradle/release-verification.gradle'
 
 apply from: 'gradle/java8.gradle'
+
+apply from: 'gradle/rhino-verification.gradle'

@@ -42,7 +42,7 @@ public final class JsProgram {
     public static JsProgram parse(String name, String source) {
         com.pingsu.transpiler.internal.parser.SourceParser.Result result = new RecursiveDescentParser().parse(name, source, SourceParser.Language.JAVASCRIPT);
         if (!result.successful()) throw new TargetFailure(result.diagnostics().stream().map(d ->
-                new Diagnostic(d.sourceName(), d.line(), d.column(), "JS_TARGET", d.message())).collect(Compat.toList()));
+                new Diagnostic(d.sourceName(), d.line(), d.column(), "JS_TARGET", d.message())).collect(Compat.toList()),source);
         return new JsProgram(name, source, JsNode.from(result.program()), result.program().tokens());
     }
     public List<Token> significantTokens(JsNode node) {
@@ -55,7 +55,7 @@ public final class JsProgram {
     public String text(JsNode node) { return source.substring(node.range().start(), node.range().end()); }
     public void fail(JsNode node, String message) {
         com.pingsu.transpiler.internal.source.SourceText.Location location = new com.pingsu.transpiler.internal.source.SourceText(source).location(node.range().start());
-        throw new TargetFailure(Compat.list(new Diagnostic(sourceName, location.line(), location.column(), "JS_TARGET", message)));
+        throw new TargetFailure(Compat.list(new Diagnostic(sourceName, location.line(), location.column(), "JS_TARGET", message)),source);
     }
 
     }
