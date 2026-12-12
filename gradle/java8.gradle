@@ -1,0 +1,125 @@
+import groovy.json.JsonSlurper
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+import java.util.jar.JarFile
+import org.gradle.api.attributes.java.TargetJvmVersion
+
+def withJava8 = providers.gradleProperty('withJava8').map { it.toBoolean() }.getOrElse(false)
+def sourceRoot = layout.buildDirectory.dir('generated/sources/java8')
+def sha256 = { File f -> MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+// Source fingerprints normalize line endings so Git autocrlf does not invalidate reviewed coverage.
+def sourceSha256 = { File f -> MessageDigest.getInstance('SHA-256').digest(f.getText('UTF-8').replace('\r\n','\n').getBytes('UTF-8')).encodeHex().toString() }
+def mainSources = fileTree('src/main/java') { include '**/*.java' }
+def overrides = fileTree('src/java8/java') { include '**/*.java' }
+def manifestFile = file('gradle/java8-overrides.json')
+def validateCoverage = { File mainDir, File overrideDir, File manifest ->
+    def entries = new JsonSlurper().parse(manifest)
+    def seen = [] as Set
+    entries.each { row ->
+        String relative = row.path
+        if (!relative || relative.contains('..') || relative.contains('\\') || relative.startsWith('/') || relative.contains(':') || !relative.endsWith('.java') || !seen.add(relative))
+            throw new GradleException('Invalid/duplicate Java 8 override path: ' + relative)
+        File original = new File(mainDir, relative), replacement = new File(overrideDir, relative)
+        if (!replacement.isFile() || !row.reason) throw new GradleException('Missing Java 8 override/reason: ' + relative)
+        if (row.mainSha256 == null) {
+            if (original.exists() || !relative.startsWith('com/pingsu/transpiler/internal/compat/')) throw new GradleException('Unregistered original or extra type: ' + relative)
+        } else if (!original.isFile() || sourceSha256(original) != row.mainSha256) throw new GradleException('Stale Java 8 override; review implementation before updating digest: ' + relative)
+        if (sourceSha256(replacement) != row.java8Sha256) throw new GradleException('Unreviewed Java 8 override: ' + relative)
+    }
+    def actual = fileTree(overrideDir).matching { include '**/*.java' }.files.collect { overrideDir.toPath().relativize(it.toPath()).toString().replace('\\','/') } as Set
+    if (actual != seen) throw new GradleException('Java 8 override inventory differs from manifest')
+}
+tasks.register('verifyJava8SourceCoverage') {
+    group = 'verification'
+    inputs.files(mainSources, overrides, manifestFile)
+    doLast { validateCoverage(file('src/main/java'), file('src/java8/java'), manifestFile) }
+}
+tasks.register('prepareJava8Sources', Sync) {
+    dependsOn 'verifyJava8SourceCoverage'
+    inputs.file(manifestFile)
+    from('src/main/java') { include '**/*.java'; exclude { details -> new File(project.file('src/java8/java'), details.path).isFile() } }
+    from('src/java8/java') { include '**/*.java' }
+    into sourceRoot
+    // Gradle ignores files added to an output directory when deciding UP-TO-DATE.
+    // A source inventory check forces Sync to remove those task-owned stale files.
+    outputs.upToDateWhen {
+        def relativePaths = { File directory ->
+            fileTree(directory).files.collect { directory.toPath().relativize(it.toPath()).toString().replace('\\','/') } as Set
+        }
+        def expected = (relativePaths(project.file('src/main/java')) + relativePaths(project.file('src/java8/java'))).findAll { it.endsWith('.java') } as Set
+        relativePaths(sourceRoot.get().asFile) == expected
+    }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+}
+sourceSets { java8 { java.setSrcDirs([sourceRoot]); resources.setSrcDirs(['src/main/resources','src/java8/resources']) } }
+java {
+    registerFeature('java8') {
+        usingSourceSet(sourceSets.java8)
+        capability(project.group.toString(), project.name+'-java8', project.version.toString())
+        withSourcesJar()
+        withJavadocJar()
+    }
+}
+['java8ApiElements','java8RuntimeElements'].each { name ->
+    configurations.named(name) { attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 8) }
+}
+tasks.named('compileJava8Java', JavaCompile) {
+    dependsOn 'prepareJava8Sources'
+    options.release = 8
+    doFirst { if (!classpath.empty) throw new GradleException('Java 8 library must compile without any classpath: ' + classpath.files) }
+}
+tasks.named('java8Jar', Jar) {
+    archiveClassifier = 'java8'
+}
+tasks.named('java8SourcesJar', Jar) { dependsOn 'prepareJava8Sources'; archiveClassifier = 'java8-sources' }
+tasks.named('java8Javadoc', Javadoc) { dependsOn 'prepareJava8Sources'; options.source = '8' }
+tasks.named('java8JavadocJar', Jar) { archiveClassifier = 'java8-javadoc' }
+if (!withJava8) {
+    tasks.named('assemble') { setDependsOn(dependsOn.findAll { !(it instanceof TaskProvider && it.name in ['java8SourcesJar','java8JavadocJar','java8Jar']) }) }
+    ['java8ApiElements','java8RuntimeElements','java8SourcesElements','java8JavadocElements'].each { name ->
+        components.java.withVariantsFromConfiguration(configurations.getByName(name)) { skip() }
+    }
+} else {
+    tasks.named('assemble') { dependsOn 'java8Jar','java8SourcesJar','java8JavadocJar' }
+}
+def java8Jar = tasks.named('java8Jar', Jar).flatMap { it.archiveFile }
+def checkJar = { File artifact, int major ->
+    int count=0
+    new JarFile(artifact).withCloseable { jar ->
+        jar.entries().toList().each { entry ->
+            if (entry.name.endsWith('.jar') || entry.name.endsWith('module-info.class') || entry.name.startsWith('META-INF/versions/')) throw new GradleException('Forbidden entry: '+entry.name)
+            if (entry.name.endsWith('.class')) {
+                count++
+                if (!entry.name.startsWith('com/pingsu/transpiler/')) throw new GradleException('Foreign class: '+entry.name)
+                new DataInputStream(jar.getInputStream(entry)).withCloseable { stream ->
+                    if (stream.readInt() != (int)0xCAFEBABE || stream.readUnsignedShort()!=0 || stream.readUnsignedShort()!=major) throw new GradleException('Wrong bytecode: '+entry.name)
+                }
+            }
+        }
+        if (!count || jar.manifest.mainAttributes.getValue('Main-Class') || jar.manifest.mainAttributes.getValue('Class-Path') || jar.manifest.mainAttributes.getValue('Multi-Release')) throw new GradleException('Invalid library manifest/content')
+    }
+    if (artifact.length()>2*1024*1024) throw new GradleException('JAR exceeds 2 MiB budget')
+    count
+}
+tasks.register('verifyJava8Bytecode') {
+    group='verification'; dependsOn 'java8Jar','jar'
+    inputs.files(java8Jar, tasks.named('jar',Jar).flatMap { it.archiveFile })
+    doLast {
+        def artifact=java8Jar.get().asFile
+        def report=[classifier:'java8',major:52,minor:0,classes:checkJar(artifact,52),sha256:sha256(artifact),mainClasses:checkJar(tasks.named('jar',Jar).get().archiveFile.get().asFile,61)]
+        def output=layout.buildDirectory.file('reports/java8/bytecode.json').get().asFile;output.parentFile.mkdirs();output.setText(JsonOutput.prettyPrint(JsonOutput.toJson(report))+'\n','UTF-8')
+    }
+}
+tasks.register('checkJava8') {
+    group='verification'
+    description='Full isolated Java 8 feature verification; requires a real JDK 8.'
+    dependsOn 'verifyJava8Bytecode','verifyJava8SourceCoverage'
+}
+if(withJava8) {
+    tasks.named('check') { dependsOn 'checkJava8' }
+    tasks.withType(org.gradle.api.publish.maven.tasks.AbstractPublishToMaven).configureEach { dependsOn 'check','checkJava8' }
+}
+ext.java8Support = [jar:java8Jar, sha256:sha256, validateCoverage:validateCoverage, checkJar:checkJar, enabled:withJava8]
+apply from: 'gradle/java8-verification.gradle'
+apply from: 'gradle/java8-publication.gradle'
+apply from: 'gradle/java8-offline.gradle'

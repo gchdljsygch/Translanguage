@@ -1,0 +1,56 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+def oracleClasses=layout.buildDirectory.dir('java8-oracle/classes')
+tasks.register('compileJava8Oracle',JavaCompile) {
+    source=fileTree('src/java8Oracle/java') { include '**/*.java' }
+    classpath=files();destinationDirectory=oracleClasses;options.release=17
+}
+def sourceDigest={ String directory ->
+    def digest=MessageDigest.getInstance('SHA-256')
+    def base=file(directory).toPath()
+    fileTree(directory).matching { include '**/*.java' }.files.sort { base.relativize(it.toPath()).toString().replace('\\','/') }.each { source ->
+        digest.update(base.relativize(source.toPath()).toString().replace('\\','/').getBytes('UTF-8'))
+        digest.update((byte)0);digest.update(source.bytes)
+    }
+    digest.digest().encodeHex().toString()
+}
+tasks.register('verifyJava8OfflineArtifacts',JavaExec) {
+    group='verification';dependsOn 'java8Jar','compileJava8Oracle'
+    javaLauncher=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(17) }
+    classpath=files(oracleClasses);mainClass='release.Java8OfflineArtifactOracle'
+    doFirst {
+        def log=providers.gradleProperty('java8OfflineGuestLog')
+        def manifest=providers.gradleProperty('java8OfflineGuestManifest')
+        if(!log.present || !manifest.present)throw new GradleException('Java 8 offline evidence required: -Pjava8OfflineGuestLog and -Pjava8OfflineGuestManifest; see docs/JAVA8_SUPPORT.md')
+        def inventory=new JsonSlurper().parse(file(manifest.get()))
+        def jar=java8Support.jar.get().asFile
+        if(inventory.artifactKind!='java8' || inventory.classifier!='java8' || inventory.jdkVersions!=[8,17,25])throw new GradleException('Wrong offline artifact kind/JDK matrix')
+        if(inventory.jarSha256!=java8Support.sha256(jar) || inventory.inputs[jar.name]!=java8Support.sha256(jar))throw new GradleException('Offline guest used a different Java 8 JAR')
+        if(inventory.mainSourceSha256!=sourceDigest('src/main/java') || inventory.java8SourceSha256!=sourceDigest('src/java8/java'))throw new GradleException('Offline guest source digests are stale')
+        fileTree('src/java8ConsumerTest/java/consumer').matching { include '**/*.java' }.each { source ->
+            if(inventory.inputs[source.name]!=java8Support.sha256(source))throw new GradleException('Stale offline consumer: '+source.name)
+        }
+        def invocationFile=file(log.get()+'.invocation.json')
+        if(!invocationFile.isFile())throw new GradleException('Missing no-NIC guest invocation evidence')
+        def invocation=new JsonSlurper().parse(invocationFile)
+        if(invocation.networkDevices!=0 || invocation.hostShares!=0 || invocation.diskDevices!=0 || invocation.classifier!='java8')throw new GradleException('Offline isolation was not established')
+        if(invocation.imageSha256!=inventory.imageSha256 || invocation.kernelSha256!=inventory.inputs['vmlinuz-virt'])throw new GradleException('Guest invocation does not match the recorded image/kernel')
+        def pins=new JsonSlurper().parse(file('scripts/offline-inputs.json'))+new JsonSlurper().parse(file('scripts/java8/offline-inputs.json'))
+        pins.findAll { it.file!='qemu.exe' }.each { pin ->
+            if(inventory.inputs[pin.file]!=pin.sha256)throw new GradleException('Unreviewed offline OS/JDK input: '+pin.file)
+        }
+        def arguments=invocation.arguments
+        if(!arguments.contains('-nic') || arguments[arguments.indexOf('-nic')+1]!='none' || !arguments.contains('-nodefaults') || arguments.any { it in ['-drive','-net','-netdev','-virtfs','-fsdev','-hda','-hdb'] })throw new GradleException('Unexpected guest network/disk configuration')
+        def forbidden=inventory.guestFiles.keySet().findAll { name ->
+            !name.startsWith('jdk') && (name.tokenize('/').any { it in ['node_modules','.gradle','.m2','.npm'] } || name in ['bin/node','bin/npm','bin/gradle','bin/mvn','sbin/apk'])
+        }
+        if(!forbidden.empty)throw new GradleException('Unexpected guest build tools: '+forbidden)
+        def directory=layout.buildDirectory.dir('reports/java8/offline-artifacts').get().asFile;directory.mkdirs()
+        def acorn=configurations.testRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.find { it.moduleVersion.id.name=='acorn' }.file
+        new java.util.jar.JarFile(acorn).withCloseable { archive ->
+            new File(directory,'acorn.mjs').bytes=archive.getInputStream(archive.getJarEntry('META-INF/resources/webjars/acorn/8.15.0/dist/acorn.mjs')).readAllBytes()
+        }
+        args file(log.get()).absolutePath,jar.absolutePath,directory.absolutePath
+    }
+}

@@ -68,16 +68,13 @@ test {
 }
 
 tasks.withType(Jar).configureEach {
+    from(['LICENSE', 'THIRD_PARTY_NOTICES.md']) { into 'META-INF' }
     manifest {
         attributes(
                 'Automatic-Module-Name': 'com.pingsu.transpiler',
                 'Implementation-Title': 'Translanguage',
                 'Implementation-Version': project.version)
     }
-}
-
-tasks.named('jar') {
-    from('THIRD_PARTY_NOTICES.md') { into 'META-INF' }
 }
 
 publishing {

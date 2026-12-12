@@ -1,0 +1,30 @@
+[
+  {
+    "main": "src/consumerTest/java/consumer/StandaloneConsumer.java",
+    "java8": "src/java8ConsumerTest/java/consumer/StandaloneConsumer.java",
+    "mainSha256": "2bea13697033e6f29f63b9e15a2fcd96e40a17d76946006926b28182a66c3217",
+    "java8Sha256": "0d6539e9ec6271dc24a778202c56e797211ccbda360536083c7fe5e68ddd515b",
+    "reason": "Same consumer scenarios with Java 8 syntax and JDK feature-version detection"
+  },
+  {
+    "main": "src/consumerTest/java/consumer/OfflineAcceptance.java",
+    "java8": "src/java8ConsumerTest/java/consumer/OfflineAcceptance.java",
+    "mainSha256": "9b74733b069e448fe8fa892f67f893384a0f483dfce27f69c22f5a070eec5a1b",
+    "java8Sha256": "cd147fe6f7cc5b352d5ad9846ec3dec88416de729add0158c46b11f11257b140",
+    "reason": "Same consumer scenarios with Java 8 syntax and JDK feature-version detection"
+  },
+  {
+    "main": "src/releaseTest/java/release/PerformanceAcceptance.java",
+    "java8": "src/java8ConsumerTest/java/release/PerformanceAcceptance.java",
+    "mainSha256": "456503860d00859391be4d07b08423915e971996434a18584311f4d2b4e1c665",
+    "java8Sha256": "f9e8f9540af09380f9e89f9aa4e29920e696c9ad0416d3243aa69606d23e61f4",
+    "reason": "Same workload, latency/heap/output/depth budgets; only Java 8 syntax, paths and hex formatting differ"
+  },
+  {
+    "main": "src/releaseTest/java/release/OfflineArtifactOracle.java",
+    "java8": "src/java8Oracle/java/release/Java8OfflineArtifactOracle.java",
+    "mainSha256": "59f18d353767baf01e2821a59c63f536c0c13f44bc57076c796f5dd17ccb7a73",
+    "java8Sha256": "4e7aba0d58fa92cddc548d65a25d88d1c8eb0f3b39e412000ac96c8bf34c9a92",
+    "reason": "Separate Java 8 marker and 8/17/25 matrix (12 artifacts)"
+  }
+]

@@ -1,0 +1,324 @@
+[
+  {
+    "path": "com/pingsu/transpiler/DefaultJavaScriptEmitter.java",
+    "mainSha256": "302084e606c239ef89713ef9ec5d13d6421a4422b8838a11944949d7486cb2bf",
+    "java8Sha256": "302084e606c239ef89713ef9ec5d13d6421a4422b8838a11944949d7486cb2bf",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/Diagnostic.java",
+    "mainSha256": "4afca13d853d3a4f6344543e31494942597a78f38fbf9a6f0f47c0f0fa302b29",
+    "java8Sha256": "2ac4cc4d48c41596b8fd2563bc63a4ed6d594b2265cc3f75d798505dbaffffc2",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/EnumLoweringPass.java",
+    "mainSha256": "e61fbd93e2fd5b6749d927f1e80f0444bbc15c6af17d0c7f3408e2ce20192e8e",
+    "java8Sha256": "25514d2ebd8d1bf93eac75fb9e26a7309f61bd023a9d89fed4168341ac373f45",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations; Pinned JDK 17 Unicode classification",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/compat/Compat.java",
+    "mainSha256": null,
+    "java8Sha256": "8a7c137e25f6216b5677d3bbaa36fad5cef9d1c602a2af869d056ebf3a4478b5",
+    "reason": "Pinned JDK 17 Unicode classification; Internal compatibility implementation",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/compat/Unicode17.java",
+    "mainSha256": null,
+    "java8Sha256": "bdfc434c12d657534e065ce406c32dd0f20589cf9a4e37b4566e91ba2a3f417d",
+    "reason": "Internal compatibility implementation",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/emit/ReadableJavaScriptPrinter.java",
+    "mainSha256": "ce3040429d838262df43c9f450bf720a055b5edb0e357a43f69b6a74c1921c0f",
+    "java8Sha256": "d81f0196287edbc3ec02149e62a3720073a09040d849c2ef3a8ba1b01370639b",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/emit/SyntaxTargetValidator.java",
+    "mainSha256": "f63aa4e4e8675ef71c64b10c3a3cb9aa61c49f26e57a088660c8607cd008359a",
+    "java8Sha256": "9ada0138467849c03b416e9c2092641acca287ee5e1909031ec2b6de3ea1b47f",
+    "reason": "Java 8 collection snapshots and string operations; Pinned JDK 17 Unicode classification",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/js/ExpressionReference.java",
+    "mainSha256": "4b255d975d9c1926774eba0b234ddc5d11f1bb076af038f8361ebe2c302dd23e",
+    "java8Sha256": "b0db4a2ed42ca43073ba54c89d6d1870474e1673d656c027f96fc41eae39e5ea",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/js/JsNode.java",
+    "mainSha256": "ee177871c8dfa4d77eeeffc77993b44cb9de696d11de06875c549b43c2ac27a4",
+    "java8Sha256": "8c4441f56fcc4d7352c709f62aa60150a31fe6042bc54b35523aa2f668424b1a",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/js/JsProgram.java",
+    "mainSha256": "510c6dc5e33227d8a1698b98dd8f79708b1066c2f3120d91c3bbbce53bcff60b",
+    "java8Sha256": "cab73b14dd203a5a3ad8983c5d0a25f6e1b6e6641d4045e9492da74e92df8bcc",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/js/ScopeAnalysis.java",
+    "mainSha256": "98523258908222083ea9d9f47367c30755bba5ea4db3cb478ebfef98ed8bf332",
+    "java8Sha256": "1323f18e6b87bf66de5cb8c37944113972eab1f6e72520c82769323b475c6118",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/js/StringLiterals.java",
+    "mainSha256": "8aaf97fd69612b2a1383568e2bfe3d4acd53d4b574c11e4a1d10ab6c4a6feb71",
+    "java8Sha256": "8734e69dc043978d02556acf39a4b0bf794b3570ce61ae1e60322ae5269712a9",
+    "reason": "Explicit Java 8 types, casts and statement switch preserving control flow",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/js/TargetFailure.java",
+    "mainSha256": "eb822eba5b864fef86cec36d800bfda39f8695a098de678bd58ea64ce5dd2d75",
+    "java8Sha256": "f7d913a4395201cc3f3b7a1ecba55dbb5834bc1a1c0a05d2dd4e89403150fb62",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/lowering/AsyncHelpers.java",
+    "mainSha256": "1c0fe46d1e1dedb62b874040da228d777e267c4d68236a379d31e4521bb11381",
+    "java8Sha256": "a5ba37474c5694d98bdf0376ac618b06ada4b5d91b72e4174c730b2e729c46f5",
+    "reason": "Explicit Java 8 types, casts and statement switch preserving control flow",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/lowering/AsyncLowering.java",
+    "mainSha256": "c93c77ddbd5b7a3d2f8f946b0772c5c4c8139d80caf829dcd293d472f170d8ca",
+    "java8Sha256": "7759e66455cf180a1217e13c81cc54947318cdc1d59a59e4670bbcf87ba9aa00",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/lowering/ClassFieldsLowering.java",
+    "mainSha256": "537218368111f34c1cbb22be95ec6d30e94990a8dfe718af4f13f33a2eb25bba",
+    "java8Sha256": "fb70b639bdbc93e1799290a0e5ce81e6726b5a53c252aee8a13a2fbe1588a45b",
+    "reason": "Java 8 collection snapshots and string operations; Pinned JDK 17 Unicode classification",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/lowering/ObjectRestLowering.java",
+    "mainSha256": "6fc5bfb8a961ade1accee372a079a51ebc8a2e90010d1133b21600e29b4257fe",
+    "java8Sha256": "7ee98405b9781dea1ba8841cb20d755d8a74ff61dade4af53ab1af4ff5eb0c5b",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/lowering/RegularLowering.java",
+    "mainSha256": "a89836170019997b7bbbbee924d57c2110027b8756c280d45eaad1a24c41d446",
+    "java8Sha256": "469a71c8b8730b818da9375f357116f44d3eaf2627a214ec306c4d8aea8449bb",
+    "reason": "Java 8 collection snapshots and string operations; Pinned JDK 17 Unicode classification",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/lowering/SuperCallSites.java",
+    "mainSha256": "2768d059c81ce0c8905fda77e752486affab8671f5dc359207d9941922eb734b",
+    "java8Sha256": "7c2b4aae819c28c25df11f4132bd160520082e2ab39a5a4637254af9678bc5c3",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/AbstractParseSession.java",
+    "mainSha256": "acb7e9288e707f35cec00f582c12582708a6b19c73f541600b2f0d5e7974ef2d",
+    "java8Sha256": "e9cbde570188c80eb8ce3d46e4c52c4ead476dc5a71e3c0c4962b43f348e4a99",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/BindingParser.java",
+    "mainSha256": "c2eeb8831c5733464716a78d44849c260b2efffcfbb5eb414e388e047c38a490",
+    "java8Sha256": "ed97deee2a3da3602acd974e3ebe567d97bdf84ad15802a4696402c8e89771f6",
+    "reason": "Java 8 collection snapshots and string operations; Pinned JDK 17 Unicode classification",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/ClassParser.java",
+    "mainSha256": "c5ac4bb42834f20a1c84e4d9459f804553c541b474cced5e7f7ca0d5bfef7ab6",
+    "java8Sha256": "3c6e59b550285ebaa540ddb0aa150bf0d3f30e33894358426fd4335ff290f343",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/CoverGrammarValidator.java",
+    "mainSha256": "5b4b4a0a08a51b60b531573dd836882fd1abaddcbea0ff5720a5696b397f7edd",
+    "java8Sha256": "13ff14302d22a0b83e5050634e6c5cd80a5bb76e4e72a09d391927e9c6824aa3",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/DeclarationParser.java",
+    "mainSha256": "7b281b3d8c928fdb846b84ada7757c4aa010e47a4a3e2438c0338b3c5243b3d5",
+    "java8Sha256": "c1931ec5064f1e1d2e2e7455931d95dd994894ecd78422e0afc998b764759177",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/ExpressionParser.java",
+    "mainSha256": "4f3db9aa688644de28c458023630de843f13b83c7fdffd8db6b97fec3bdc06e6",
+    "java8Sha256": "97a5966cd34d24e429bd8b31d051c8fa179419a1084e13464f563868d0bb714f",
+    "reason": "Java 8 collection snapshots and string operations; Pinned JDK 17 Unicode classification",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/FunctionParser.java",
+    "mainSha256": "d2bd00cd8a27cae2047db9dc1312d8695e87482e30523812a18227ccf0fe50d9",
+    "java8Sha256": "7154ec85addc4d5fe507907b377f7a1ff2b811d5266c49d98d6b166dad3bd11a",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/IdentifierRules.java",
+    "mainSha256": "8cd92b8d95bacbe97e5f2617c61ec6a40985bd913e3c61cc12c4ecf203db7002",
+    "java8Sha256": "b47ee62073c2a4e9ade3572051abaf2dad06531b04d6b94989b1bc532833c137",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/ParsedNode.java",
+    "mainSha256": "e1a4cbb83c273e53e152eef2b7ed50f8d8d0f5b463c895115864fb552312b586",
+    "java8Sha256": "49ba6f0100c2cea36699545afe8074453636eedc1fe08bc2d00fff41b0ba1d57",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/SourceLexer.java",
+    "mainSha256": "b532fb90fc7043f23f056de9a8e5eb590d342b153c4da84b184186928d56afbe",
+    "java8Sha256": "b96f83922313ea463e244751db31ab8d9149111d77cb285c667ac56195d641df",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations; Pinned JDK 17 Unicode classification",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/SourceParser.java",
+    "mainSha256": "aeda7be480f8d1d27adbd2b577cb1b07b91db8bb633abfc1eb79bf2e7ab9cb43",
+    "java8Sha256": "b654766f2f5532257370a8a2f9ed018f6598f8b8d8c5253306da78add5dba126",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/StatementParser.java",
+    "mainSha256": "6a4727d87ccabe889c10a389fdf101569251684f7d5cfc0ec345cd02c3997dd9",
+    "java8Sha256": "24b3699eb47eb786750da9cfbf90c4ff32574be3f728019aa2650636e5dcb6d9",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/parser/TypeParser.java",
+    "mainSha256": "5dbf12bdfc188624c704cb93815c27b8fc251dd88b946ea4a964c623cfadb641",
+    "java8Sha256": "ae676f87eba7087c271100a97380655161a569df04626cb729901d4a8314d9ff",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/source/SourceText.java",
+    "mainSha256": "5130540fea3215d7f12e410a3cda2d1cbdcd8eae5355ed880113196f845f5f45",
+    "java8Sha256": "8357e66b68799c14b9a335d3ee0f9e3be826a85447af637c8067031eb33959f6",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/typescript/ImportElision.java",
+    "mainSha256": "32f7243299dc3be94da6169a615955c4a445e2ecea67d9473659449c001a69cd",
+    "java8Sha256": "941393833ccf0ec3dc9b6546c76fd3b7de9436f040134400ec96820b4760ee3d",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/typescript/RuntimeBindingAnalysis.java",
+    "mainSha256": "01dbc0197ef0a9319a3bba643f93f682e445526ae762df7361e54ebda25f48c8",
+    "java8Sha256": "9fcc4879e735c012f57e97c95fc358352b9bc0575ec71076eccbac3c10b1e973",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/internal/typescript/TypeOnlySyntax.java",
+    "mainSha256": "ef56642b297e53503e9b4d6362a0ed2f36298bab8612bb55a61276dd7bd971bd",
+    "java8Sha256": "1d641a191e40b93eb9a8c22588f11446c74ddf28b077f0b4c6cb395b69901ae5",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/SourceEdits.java",
+    "mainSha256": "4426dad76eaad529441504ee3061f4b87f7675d798bb25cbe0143c480c52d261",
+    "java8Sha256": "4426dad76eaad529441504ee3061f4b87f7675d798bb25cbe0143c480c52d261",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/syntax/BranchNode.java",
+    "mainSha256": "f37e7be76497196c70ab23da9e5fb1dfd656548d78c3d3981b47f7b92c868491",
+    "java8Sha256": "90c798afb0696f00b532644a96bdac6d3f9f18ae3851341b6275063ab9cd8c7e",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/syntax/Program.java",
+    "mainSha256": "f2ad0964c63059c0924145021d519e6767c6a4990ac9de6462d1484ef545095d",
+    "java8Sha256": "d408ee86c7f9178e7f0634993f3b2e74fba471d02fddbd4592534819c6d3b7e7",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/syntax/SourceRange.java",
+    "mainSha256": "fef6bb9b00845e6433d82bd0e9557bc91c1fd9f503a5d8c017cdedcc69328ad1",
+    "java8Sha256": "82dd51e3a36d85bce8ec68818976b0157c3508eb9f68e7696560017406c68082",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/syntax/SyntaxNode.java",
+    "mainSha256": "7de4be1154fea2baf2e12f4de2aea6432bf1e3cd8a780d78e87b8137f9fa23b8",
+    "java8Sha256": "b9ac98ad71490ab6f0c35d85aaa21c6d4e6267598b9e73fc8ac482b9f12c750b",
+    "reason": "Explicit Java 8 types, casts and statement switch preserving control flow",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/syntax/Token.java",
+    "mainSha256": "3e0c41aa41a6ce4d538f878cba0c094ac7e162b49f031cd2b4ee5c53f734fdc8",
+    "java8Sha256": "66a6721d6a9daec440f2fae920332320db412140aae83816d74f91e3b4a7697f",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/TransformationContext.java",
+    "mainSha256": "4e6d25d2b6b42cefcafef3d2b231a42231009be58202031b71b5c5c24f7443b7",
+    "java8Sha256": "5a9f684cf6a3fad964a93b46a44f7029cc794cdafc24db57fe36755455fabea3",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/TranspileResult.java",
+    "mainSha256": "805f5863660672070f9696f1268020cff7af430b6014780d0f516da3d814bbd4",
+    "java8Sha256": "d3e983a8c6424d023195239b6d7962881288d2007b08613ddb7e31129633a6af",
+    "reason": "Record replaced with immutable final value class, component accessors and record-compatible value semantics; Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/TypeErasurePass.java",
+    "mainSha256": "812622851e194591ee682437ef880aa3c1a9ac47f4f40fdd88819806129daa8f",
+    "java8Sha256": "5a141ab45ab3396574163611f5750499d202c290872c938ad71c9a0d97079a55",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  },
+  {
+    "path": "com/pingsu/transpiler/TypeScriptTranspiler.java",
+    "mainSha256": "b4d213a8fcd13b7aadf07ebbdd52d31b2b9c1bbafaca1927e0e5ad2cb986732e",
+    "java8Sha256": "b4d213a8fcd13b7aadf07ebbdd52d31b2b9c1bbafaca1927e0e5ad2cb986732e",
+    "reason": "Java 8 collection snapshots and string operations",
+    "digestFormat": "SHA-256 of UTF-8 source with LF line endings"
+  }
+]

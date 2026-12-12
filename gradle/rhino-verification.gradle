@@ -1,0 +1,34 @@
+// Exact engine from issue #1, confined to a dedicated test classpath.
+repositories { maven { url='https://maven.latvian.dev/releases'; content { includeGroup 'dev.latvian.mods' } } }
+configurations { rhinoEngine }
+dependencies { rhinoEngine('dev.latvian.mods:rhino-forge:2001.2.3-build.6') { transitive=false } }
+sourceSets { rhinoTest { compileClasspath += sourceSets.main.output; runtimeClasspath += sourceSets.main.output } }
+configurations.rhinoTestImplementation.extendsFrom(configurations.testImplementation, configurations.rhinoEngine)
+configurations.rhinoTestRuntimeOnly.extendsFrom(configurations.testRuntimeOnly)
+tasks.register('verifyRhinoArtifact') {
+    inputs.files(configurations.rhinoEngine)
+    doLast {
+        def actual=java.security.MessageDigest.getInstance('SHA-256').digest(configurations.rhinoEngine.singleFile.bytes).encodeHex().toString()
+        if(actual!='7b3a9ff956d50dc4b2c6102d6e1351009b31370f38b3dc05baf0a0931fea154d')
+            throw new GradleException('Unverified Rhino artifact: '+actual)
+    }
+}
+tasks.register('rhinoTest',Test) {
+    group='verification'; dependsOn 'verifyRhinoArtifact','rhinoTestClasses'
+    testClassesDirs=sourceSets.rhinoTest.output.classesDirs
+    classpath=sourceSets.rhinoTest.runtimeClasspath
+    useJUnitPlatform()
+}
+tasks.named('check') { dependsOn 'rhinoTest' }
+
+dependencies { rhinoTestRuntimeOnly 'com.google.code.gson:gson:2.10.1' }
+
+// Run the same pinned-engine cases against the separately published Java 8 artifact.
+tasks.register('rhinoJava8Test',Test) {
+    group='verification'; dependsOn 'verifyRhinoArtifact','rhinoTestClasses','java8Jar'
+    testClassesDirs=sourceSets.rhinoTest.output.classesDirs
+    classpath=(sourceSets.rhinoTest.runtimeClasspath-sourceSets.main.output)+files(tasks.named('java8Jar',Jar).flatMap { it.archiveFile })
+    systemProperty 'translanguage.rhino.java8','true'
+    useJUnitPlatform()
+}
+tasks.named('checkJava8') { dependsOn 'rhinoJava8Test' }

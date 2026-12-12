@@ -1,0 +1,195 @@
+import groovy.json.JsonOutput
+import java.util.concurrent.TimeUnit
+
+def support=java8Support
+def artifact=support.jar
+def consumerClasses=layout.buildDirectory.dir('java8-consumer/classes')
+def nativeClasses=layout.buildDirectory.dir('java8-consumer/native-classes')
+def jdk8=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(8) }
+def sourceFiles=fileTree('src/java8ConsumerTest/java') { include '**/*.java' }
+def suffix=System.getProperty('os.name').toLowerCase().contains('windows')?'.exe':''
+
+sourceSets {
+    java8FunctionalTest {
+        java.setSrcDirs(['src/test/java','src/java8Test/java'])
+        resources.setSrcDirs(['src/test/resources','examples'])
+    }
+}
+configurations.java8FunctionalTestImplementation.extendsFrom(configurations.testImplementation)
+configurations.java8FunctionalTestRuntimeOnly.extendsFrom(configurations.testRuntimeOnly)
+dependencies { java8FunctionalTestImplementation files(artifact) }
+tasks.named('processJava8FunctionalTestResources') {
+    from('docs/baseline/2026-11-01/compilation-evidence.zip') { into 'baseline' }
+}
+[17,25].each { version ->
+    tasks.register("java8TestJdk${version}",Test) {
+        group='verification'; dependsOn 'java8Jar','java8FunctionalTestClasses'
+        javaLauncher=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(version) }
+        testClassesDirs=sourceSets.java8FunctionalTest.output.classesDirs
+        classpath=sourceSets.java8FunctionalTest.runtimeClasspath
+        useJUnitPlatform()
+        systemProperty 'translanguage.evidence.dir',layout.buildDirectory.dir("java8-evidence/jdk${version}").get().asFile.absolutePath
+        systemProperty 'java8.jar',artifact.get().asFile.absolutePath
+        systemProperty 'main.jar',tasks.named('jar',Jar).get().archiveFile.get().asFile.absolutePath
+        dependsOn 'jar'
+        doFirst {
+            if(classpath.files.any { it in sourceSets.main.output.files || it == tasks.named('jar',Jar).get().archiveFile.get().asFile }) throw new GradleException('Main library leaked into Java 8 test classpath')
+        }
+    }
+}
+tasks.register('compileJava8Consumer',JavaCompile) {
+    dependsOn 'java8Jar';source=sourceFiles;classpath=files(artifact)
+    destinationDirectory=consumerClasses;options.release=8
+}
+tasks.register('compileJava8NativeConsumer',Exec) {
+    dependsOn 'java8Jar'
+    inputs.files(sourceFiles,artifact)
+    inputs.property('jdk8',jdk8.map { it.metadata.installationPath.asFile.absolutePath })
+    outputs.dir(nativeClasses)
+    doFirst {
+        nativeClasses.get().asFile.mkdirs()
+        commandLine([new File(jdk8.get().metadata.installationPath.asFile,'bin/javac'+suffix).absolutePath,
+            '-encoding','UTF-8','-source','1.8','-target','1.8','-cp',artifact.get().asFile.absolutePath,
+            '-d',nativeClasses.get().asFile.absolutePath]+sourceFiles.files.collect { it.absolutePath }.sort())
+    }
+}
+[8,17,25].each { version ->
+    def launcher=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(version) }
+    tasks.register("verifyJava8ConsumerJdk${version}",JavaExec) {
+        group='verification';dependsOn 'compileJava8Consumer','compileJava8NativeConsumer'
+        javaLauncher=launcher;classpath=files(version==8?nativeClasses:consumerClasses,artifact)
+        mainClass='consumer.Java8Contracts';maxHeapSize='256m'
+        systemProperty 'java8.jar',artifact.get().asFile.absolutePath
+        args file('src/test/resources/p8').absolutePath
+        doFirst {
+            def sandbox=layout.buildDirectory.dir("java8-consumer/jdk${version}").get().asFile;sandbox.mkdirs();workingDir sandbox
+            def emptyHome=new File(sandbox,'empty-home');emptyHome.mkdirs();systemProperty 'user.home',emptyHome.absolutePath
+            def env=new HashMap(System.getenv())
+            env.keySet().removeIf { it.equalsIgnoreCase('PATH') || it in ['CLASSPATH','JAVA_TOOL_OPTIONS','_JAVA_OPTIONS','JDK_JAVA_OPTIONS','GRADLE_HOME','GRADLE_USER_HOME','MAVEN_HOME','M2_HOME','NODE_PATH','NODE_OPTIONS'] }
+            env.put('PATH',new File(launcher.get().metadata.installationPath.asFile,'bin').absolutePath);setEnvironment(env)
+        }
+    }
+    tasks.register("verifyJava8PerformanceJdk${version}",JavaExec) {
+        group='verification';dependsOn 'compileJava8Consumer'
+        javaLauncher=launcher;classpath=files(consumerClasses,artifact)
+        mainClass='release.PerformanceAcceptance';maxHeapSize='256m'
+        args layout.buildDirectory.file("reports/java8/performance-jdk${version}.tsv").get().asFile.absolutePath
+    }
+}
+tasks.named('checkJava8') {
+    dependsOn 'java8TestJdk17','java8TestJdk25','verifyJava8ConsumerJdk8','verifyJava8ConsumerJdk17','verifyJava8ConsumerJdk25',
+        'verifyJava8PerformanceJdk8','verifyJava8PerformanceJdk17','verifyJava8PerformanceJdk25'
+}
+
+def validateMetadata = { Map metadata, boolean enabled ->
+    def main=metadata.variants.findAll { it.name in ['apiElements','runtimeElements'] }
+    if(main.size()!=2 || main.any { it.attributes['org.gradle.jvm.version']!=17 })throw new GradleException('Main JVM attributes changed')
+    def feature=metadata.variants.findAll { it.name in ['java8ApiElements','java8RuntimeElements'] }
+    if(feature.size()!=(enabled?2:0))throw new GradleException('Wrong optional feature publication')
+    feature.each { v ->
+        if(v.attributes['org.gradle.jvm.version']!=8 || v.capabilities*.name != [project.name+'-java8'] || v.files*.name != ["${project.name}-${project.version}-java8.jar".toString()])throw new GradleException('Invalid Java 8 feature: '+v.name)
+    }
+    if(metadata.variants.any { it.dependencies || it.dependencyConstraints || it.'available-at' })throw new GradleException('Publication leaked dependencies')
+}
+def validateClasspath = { Collection<File> files ->
+    def library=files.findAll { it.name.startsWith(project.name+'-') && it.name.endsWith('.jar') }
+    if(library.size()!=1 || library.first().canonicalFile!=artifact.get().asFile.canonicalFile || files.any { it.canonicalFile in sourceSets.main.output.files*.canonicalFile })throw new GradleException('Java 8 classpath includes an unexpected library')
+}
+tasks.register('auditJava8Isolation') {
+    group='verification';dependsOn 'java8Jar','java8SourcesJar','java8JavadocJar','generateMetadataFileForLibraryPublication','generatePomFileForLibraryPublication','compileJava8Consumer'
+    doLast {
+        ['java8CompileClasspath','java8RuntimeClasspath'].each { if(!configurations.getByName(it).files.empty)throw new GradleException(it+' is not empty') }
+        validateClasspath(tasks.named('compileJava8Consumer').get().classpath.files)
+        validateClasspath(tasks.named('java8TestJdk17').get().classpath.files)
+        validateMetadata(new groovy.json.JsonSlurper().parse(layout.buildDirectory.file('publications/library/module.json').get().asFile),support.enabled)
+        def pom=layout.buildDirectory.file('publications/library/pom-default.xml').get().asFile.getText('UTF-8')
+        if(pom.contains('<dependency>'))throw new GradleException('POM dependency leakage')
+        def reports=layout.buildDirectory.dir('reports/java8').get().asFile;reports.mkdirs()
+        def jdk=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(17) }.get().metadata.installationPath.asFile
+        [false,true].each { api ->
+            def output=new File(reports,api?'jdeps-api.txt':'jdeps.txt')
+            def command=[new File(jdk,'bin/jdeps'+suffix).absolutePath,'-J-Duser.language=en','--multi-release','base','-s']+(api ? ['--api-only'] : ['--recursive'])+[artifact.get().asFile.absolutePath]
+            def process=new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output).start()
+            if(!process.waitFor(60,TimeUnit.SECONDS)){process.destroyForcibly();throw new GradleException('jdeps timeout')}
+            def edges=output.readLines('UTF-8').findAll { it.contains(' -> ') }
+            if(process.exitValue()!=0 || edges.empty || edges.any { !it.endsWith(' -> java.base') })throw new GradleException('Java 8 dependencies outside java.base: '+output)
+        }
+        new java.util.jar.JarFile(tasks.named('java8SourcesJar',Jar).get().archiveFile.get().asFile).withCloseable { archive ->
+            def expected=fileTree(layout.buildDirectory.dir('generated/sources/java8')).matching { include '**/*.java' }.files
+            def entries=archive.entries().toList().findAll { it.name.endsWith('.java') }
+            if(entries.size()!=expected.size())throw new GradleException('Incomplete Java 8 source artifact')
+            entries.each { entry ->
+                def source=new File(layout.buildDirectory.dir('generated/sources/java8').get().asFile,entry.name)
+                if(!source.isFile() || !Arrays.equals(source.bytes,archive.getInputStream(entry).readAllBytes()))throw new GradleException('Incorrect Java 8 source artifact: '+entry.name)
+            }
+        }
+        ['java8Jar','java8SourcesJar','java8JavadocJar'].each { taskName ->
+            def jar=tasks.named(taskName,Jar).get().archiveFile.get().asFile
+            new java.util.jar.JarFile(jar).withCloseable { archive ->
+                archive.entries().toList().each { e ->
+                    if(e.name.contains('/reference/') || e.name.contains('/consumer/') || e.name.contains('/antlr/') || e.name.startsWith('org/') || e.name.endsWith('.jar'))throw new GradleException('Artifact leakage: '+e.name)
+                }
+            }
+            new File(reports,jar.name+'.sha256').setText(support.sha256(jar)+'\n','UTF-8')
+        }
+    }
+}
+tasks.register('verifyJava8NegativeFixtures') {
+    group='verification';dependsOn 'java8Jar','jar','generateMetadataFileForLibraryPublication'
+    doLast {
+        def root=layout.buildDirectory.dir('java8-negative-fixtures').get().asFile;root.mkdirs()
+        def rejected=[]
+        def mustReject={ String name,Closure action ->
+            boolean failed=false;try{action()}catch(GradleException expected){failed=true}
+            if(!failed)throw new GradleException('Negative fixture passed: '+name)
+            rejected << name
+        }
+        mustReject('high-version-bytecode') { support.checkJar(tasks.named('jar',Jar).get().archiveFile.get().asFile,52) }
+        mustReject('main-jar-on-classpath') { validateClasspath([artifact.get().asFile,tasks.named('jar',Jar).get().archiveFile.get().asFile]) }
+        def metadata=new groovy.json.JsonSlurper().parse(layout.buildDirectory.file('publications/library/module.json').get().asFile)
+        metadata.variants.find { it.name=='apiElements' }.attributes['org.gradle.jvm.version']=8
+        mustReject('wrong-variant-jvm-attribute') { validateMetadata(metadata,support.enabled) }
+        def originalDir=new File(root,'main'),overrideDir=new File(root,'overrides');originalDir.mkdirs();overrideDir.mkdirs()
+        new File(originalDir,'Fixture.java').setText('class Fixture {}','UTF-8');new File(overrideDir,'Fixture.java').setText('class Fixture {}','UTF-8')
+        def manifest=new File(root,'manifest.json')
+        manifest.setText(JsonOutput.toJson([[path:'Fixture.java',mainSha256:'stale',java8Sha256:support.sha256(new File(overrideDir,'Fixture.java')),reason:'fixture']]),'UTF-8')
+        mustReject('stale-original-digest') { support.validateCoverage(originalDir,overrideDir,manifest) }
+        manifest.setText(JsonOutput.toJson([[path:'Missing.java',mainSha256:'missing',java8Sha256:'missing',reason:'fixture']]),'UTF-8')
+        mustReject('missing-compatibility-file') { support.validateCoverage(originalDir,overrideDir,manifest) }
+        def output=layout.buildDirectory.file('reports/java8/negative-fixtures.json').get().asFile;output.parentFile.mkdirs();output.setText(JsonOutput.prettyPrint(JsonOutput.toJson(rejected))+'\n','UTF-8')
+    }
+}
+tasks.named('checkJava8') { dependsOn 'auditJava8Isolation','verifyJava8NegativeFixtures' }
+
+// Changes to the original acceptance programs require explicit review of their Java 8 ports.
+tasks.register('verifyJava8ConsumerCoverage') {
+    group='verification'
+    def manifest=file('gradle/java8-consumer-sync.json')
+    inputs.file(manifest)
+    inputs.files(fileTree('src/consumerTest/java'),fileTree('src/releaseTest/java'),fileTree('src/java8ConsumerTest/java'),fileTree('src/java8Oracle/java'))
+    doLast {
+        new groovy.json.JsonSlurper().parse(manifest).each { row ->
+            ['main','java8'].each { side ->
+                String path=row[side]
+                if(!path.startsWith('src/') || path.contains('..') || path.contains('\\'))throw new GradleException('Invalid consumer coverage path')
+                File source=file(path)
+                def digest=source.isFile()?java.security.MessageDigest.getInstance('SHA-256').digest(source.getText('UTF-8').replace('\r\n','\n').getBytes('UTF-8')).encodeHex().toString():null
+                if(!row.reason || digest!=row[side+'Sha256'])throw new GradleException('Consumer/performance port requires review: '+path)
+            }
+        }
+    }
+}
+tasks.named('compileJava8Consumer') { dependsOn 'verifyJava8ConsumerCoverage' }
+tasks.named('compileJava8NativeConsumer') { dependsOn 'verifyJava8ConsumerCoverage' }
+tasks.register('recordJava8Environment') {
+    group='verification'
+    doLast {
+        def report=[buildJvm:System.getProperty('java.runtime.version'),buildVendor:System.getProperty('java.vendor'),jdk:[:],compilerRelease:tasks.named('compileJava8Java',JavaCompile).get().options.release.get()]
+        [8,17,25].each { version ->
+            def metadata=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(version) }.get().metadata
+            report.jdk[version.toString()]=[version:metadata.javaRuntimeVersion,vendor:metadata.vendor.toString(),path:metadata.installationPath.asFile.absolutePath]
+        }
+        def output=layout.buildDirectory.file('reports/java8/environment.json').get().asFile;output.parentFile.mkdirs();output.setText(JsonOutput.prettyPrint(JsonOutput.toJson(report))+'\n','UTF-8')
+    }
+}
+tasks.named('checkJava8') { dependsOn 'recordJava8Environment' }

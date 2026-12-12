@@ -1,0 +1,101 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.concurrent.TimeUnit
+
+// Repository consumption follows publication; never attach this task to check.
+def runGradle = { File directory,File log,List<String> arguments,int jdkVersion,File userHome ->
+    def jdk=javaToolchains.launcherFor { languageVersion=JavaLanguageVersion.of(jdkVersion) }.get().metadata.installationPath.asFile
+    def windows=System.getProperty('os.name').toLowerCase().contains('windows')
+    def executable=new File(gradle.gradleHomeDir,windows?'bin/gradle.bat':'bin/gradle').absolutePath
+    def command=(windows ? ['cmd.exe','/d','/c',executable] : [executable])+['--offline','--no-daemon','--console=plain','--max-workers=1']
+    if(userHome!=null)command+=['-g',userHome.absolutePath]
+    command+=arguments
+    log.parentFile.mkdirs()
+    def builder=new ProcessBuilder(command).directory(directory).redirectErrorStream(true).redirectOutput(log)
+    builder.environment().put('JAVA_HOME',jdk.absolutePath)
+    ['CLASSPATH','JAVA_TOOL_OPTIONS','_JAVA_OPTIONS','JDK_JAVA_OPTIONS','GRADLE_OPTS'].each { builder.environment().remove(it) }
+    def process=builder.start()
+    if(!process.waitFor(900,TimeUnit.SECONDS)){process.destroyForcibly();throw new GradleException('Publication verification timed out: '+log)}
+    if(process.exitValue()!=0)throw new GradleException('Publication verification failed: '+log)
+}
+tasks.register('verifyJava8PublishedConsumers') {
+    group='verification'
+    description='Publish into two empty repositories and resolve main/default, feature and Maven classifier consumers.'
+    dependsOn 'check','checkJava8','java8SourcesJar','java8JavadocJar'
+    doLast {
+        def reports=layout.buildDirectory.dir('reports/java8/publication').get().asFile;reports.mkdirs()
+        def records=[]
+        [false,true].each { enabled ->
+            def repository=java.nio.file.Files.createTempDirectory(enabled?'Translanguage dual repo ':'Translanguage main repo ').toFile()
+            def publishLog=new File(reports,enabled?'publish-dual.log':'publish-main.log')
+            runGradle(projectDir,publishLog,['publishLibraryPublicationToBuildRepoRepository','-PwithJava8='+enabled,'-PverificationRepository='+repository.toURI()],17,null)
+            def versionDir=new File(repository,"${project.group.toString().replace('.','/')}/${project.name}/${project.version}")
+            def modules=versionDir.listFiles().findAll { it.name.endsWith('.module') }
+            if(modules.size()!=1)throw new GradleException('Expected one new module metadata: '+versionDir)
+            def metadata=new JsonSlurper().parse(modules.first())
+            def variants=metadata.variants
+            if(variants.any { it.dependencies || it.dependencyConstraints })throw new GradleException('Published dependencies leaked')
+            def jvm=variants.findAll { it.name in ['apiElements','runtimeElements','java8ApiElements','java8RuntimeElements'] }.collectEntries { [(it.name):it.attributes['org.gradle.jvm.version']] }
+            if(jvm!= (enabled ? [apiElements:17,runtimeElements:17,java8ApiElements:8,java8RuntimeElements:8] : [apiElements:17,runtimeElements:17]))throw new GradleException('Wrong published JVM attributes: '+jvm)
+            def jars=versionDir.listFiles().findAll { it.name.endsWith('.jar') }
+            if(jars.size()!=(enabled?6:3) || !enabled && versionDir.listFiles().any { it.name.contains('-java8') })throw new GradleException('Publication switch leaked/missed artifacts: '+jars)
+            ['jar','sourcesJar','javadocJar'] .plus(enabled ? ['java8Jar','java8SourcesJar','java8JavadocJar'] : []).each { taskName ->
+                def built=tasks.named(taskName,Jar).get().archiveFile.get().asFile
+                def matching=jars.findAll { java8Support.sha256(it)==java8Support.sha256(built) }
+                if(matching.size()!=1)throw new GradleException('Published artifact does not match '+built.name)
+            }
+            def pom=versionDir.listFiles().find { it.name.endsWith('.pom') }
+            if(pom==null || pom.getText('UTF-8').contains('<dependency>'))throw new GradleException('Wrong POM')
+            versionDir.listFiles().findAll { it.name.endsWith('.jar') || it.name.endsWith('.pom') || it.name.endsWith('.module') }.each { published ->
+                def checksum=new File(versionDir,published.name+'.sha256')
+                if(!checksum.isFile() || checksum.getText('UTF-8').trim()!=java8Support.sha256(published))throw new GradleException('Published SHA-256 sidecar mismatch: '+published.name)
+            }
+            def inventory=versionDir.listFiles().sort { it.name }.collectEntries { [(it.name):java8Support.sha256(it)] }
+            ['default-module','default-pom'].plus(enabled ? ['feature','pom-classifier','artifact-only'] : []).each { mode ->
+                boolean secondary=mode in ['feature','pom-classifier','artifact-only']
+                int language=secondary?8:17
+                [17,25].each { jdkVersion ->
+                    def consumer=java.nio.file.Files.createTempDirectory('Translanguage published consumer 中文 ').toFile()
+                    new File(consumer,'settings.gradle').setText("rootProject.name='published-consumer'\n",'UTF-8')
+                    def dependency="implementation '${project.group}:${project.name}:${project.version}${mode=='pom-classifier'?':java8':mode=='artifact-only'?':java8@jar':''}'"
+                    if(mode=='feature')dependency="implementation('${project.group}:${project.name}:${project.version}')"+" { capabilities { requireCapability('${project.group}:${project.name}-java8') } }"
+                    def metadataSource=mode in ['feature','default-module']?'gradleMetadata()':'mavenPom(); ignoreGradleMetadataRedirection(); artifact()'
+                    def expected=tasks.named(secondary?'java8Jar':'jar',Jar).get().archiveFile.get().asFile
+                    new File(consumer,'build.gradle').setText("""
+plugins { id 'java' }
+repositories { maven { url=uri('${repository.toURI()}'); metadataSources { ${metadataSource} } } }
+java { sourceCompatibility=JavaVersion.toVersion(${language}); targetCompatibility=JavaVersion.toVersion(${language}) }
+dependencies { ${dependency} }
+tasks.withType(JavaCompile).configureEach { options.encoding='UTF-8'; options.release=${language} }
+tasks.register('verify',JavaExec) {
+    dependsOn classes
+    classpath=sourceSets.main.runtimeClasspath
+    mainClass='consumer.${secondary?'Java8Contracts':'StandaloneConsumer'}'
+    doFirst {
+        ['compileClasspath','runtimeClasspath'].each { name ->
+            def artifacts=configurations.getByName(name).resolvedConfiguration.resolvedArtifacts
+            assert artifacts.size()==1 : artifacts
+            def artifact=artifacts.first()
+            assert artifact.moduleVersion.id.toString()=='${project.group}:${project.name}:${project.version}'
+            assert (artifact.classifier?:'')=='${secondary?'java8':''}'
+            assert java.security.MessageDigest.getInstance('SHA-256').digest(artifact.file.bytes).encodeHex().toString()=='${java8Support.sha256(expected)}'
+        }
+    }
+}
+""",'UTF-8')
+                    def sources=new File(consumer,'src/main/java/consumer');sources.mkdirs()
+                    if(secondary)fileTree('src/java8ConsumerTest/java/consumer').matching { include '*.java';exclude 'OfflineAcceptance.java' }.each { new File(sources,it.name).bytes=it.bytes }
+                    else new File(sources,'StandaloneConsumer.java').bytes=file('src/consumerTest/java/consumer/StandaloneConsumer.java').bytes
+                    def log=new File(reports,"${enabled?'dual':'main'}-${mode}-jdk${jdkVersion}.log")
+                    runGradle(consumer,log,['verify'],jdkVersion,new File(consumer,'empty-gradle-home'))
+                    records << [dual:enabled,mode:mode,jdk:jdkVersion,classifier:secondary?'java8':'',artifactCount:1,sha256:java8Support.sha256(expected),repository:repository.absolutePath,inventory:inventory]
+                }
+            }
+        }
+        new File(reports,'consumers.json').setText(JsonOutput.prettyPrint(JsonOutput.toJson(records))+'\n','UTF-8')
+    }
+}
+tasks.register('verifyJava8Release') {
+    group='verification'
+    dependsOn 'build','checkJava8','verifyJava8PublishedConsumers','verifyPerformanceJdk17','verifyPerformanceJdk25','verifyJava8OfflineArtifacts'
+}

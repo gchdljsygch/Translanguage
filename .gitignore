@@ -41,3 +41,16 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### 工作文档（本地资料，不入库）###
+# docs/ 只保留随源码发布的正式文档，其余一律视为本工作资料：
+# 规划/进度笔记、验证证据（docs/verification）、基线快照（docs/baseline）。
+# 新增正式文档时需在下方白名单里显式放行。
+/docs/*
+!/docs/API_MIGRATION.md
+!/docs/ASYNC_LOWERING.md
+!/docs/RELEASE_ACCEPTANCE.md
+!/docs/SUPPORT_MATRIX.md
+/scripts/
+/examples/
+/.idea/
